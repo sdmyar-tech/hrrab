@@ -9,6 +9,7 @@ use App\Models\JadwalKerjaPegawai;
 use App\Support\Absensi\AksesAbsensi;
 use App\Support\Absensi\ImportAbsensi;
 use App\Support\ExcelExporter;
+use App\Support\FilterDaftar;
 use App\Support\Urutan;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
@@ -24,8 +25,10 @@ class AbsensiPengaturanController extends Controller
 {
     public function index(Request $request): View
     {
-        $query = $this->filter($request);
+        $filter = $this->filter($request);
+        $query = $this->query($request);
         [$daftar, $urut] = $this->daftarUrut($query);
+        $filter->urut($urut);
         $tanpaFinger = AksesAbsensi::aktif(DataPegawai::where(fn ($q) => $q->whereNull('finger_id')->orWhereIn('finger_id', ['', '0'])))->with('kepegawaian:id,data_pegawai_id,unit_kerja')
             ->orderBy('nama_lengkap')->get(['id', 'nama_lengkap', 'nip', 'ikut_absensi']);
         $belumDipetakan = $this->belumDipetakan()->each(fn ($b) => $b->saran = self::saranPegawai($b->nama_mesin, $tanpaFinger));
@@ -33,10 +36,10 @@ class AbsensiPengaturanController extends Controller
         return view('admin.absensi.pengaturan', [
             'layout' => $request->user()->panelLayout(),
             'tab' => in_array($request->query('tab'), ['pegawai', 'pemetaan'], true) ? $request->query('tab') : 'pegawai',
-            'pegawais' => $daftar->paginate(25)->withQueryString(),
+            'pegawais' => $filter->paginasi($daftar),
+            'filter' => $filter,
             ...$urut,
             'jumlahFilter' => (clone $query)->count(),
-            'unitOpsi' => DB::table('kepegawaians')->whereNotNull('unit_kerja')->distinct()->orderBy('unit_kerja')->pluck('unit_kerja'),
             'statistik' => [
                 'ikut' => AksesAbsensi::aktif(DataPegawai::where('ikut_absensi', true))->count(),
                 'tanpa_finger' => AksesAbsensi::aktif(DataPegawai::where(fn ($q) => $q->whereNull('finger_id')->orWhereIn('finger_id', ['', '0'])))->count(),
@@ -54,7 +57,7 @@ class AbsensiPengaturanController extends Controller
     /** Ekspor semua pegawai sesuai filter & urutan (tanpa halaman) + ID mesin yang belum dikenali. */
     public function export(Request $request): BinaryFileResponse
     {
-        [$daftar] = $this->daftarUrut($this->filter($request));
+        [$daftar] = $this->daftarUrut($this->query($request));
 
         $pegawai = $daftar->get()->map(fn (DataPegawai $p) => [
             $p->nama_lengkap,
@@ -171,7 +174,7 @@ class AbsensiPengaturanController extends Controller
 
         $ids = $v['sasaran'] === 'terpilih'
             ? collect($v['pegawai_ids'])
-            : $this->filter($request)->pluck('data_pegawais.id');
+            : $this->query($request)->pluck('data_pegawais.id');
 
         if ($ids->isEmpty()) {
             return back()->with('error', 'Tidak ada pegawai yang cocok.');
@@ -258,21 +261,28 @@ class AbsensiPengaturanController extends Controller
             ->with('daftar_gagal', $gagal);
     }
 
-    private function filter(Request $request): Builder
+    /** Definisi filter halaman ini (daftar, ekspor, dan aksi massal "semua hasil saringan"). */
+    private function filter(Request $request): FilterDaftar
     {
-        return DataPegawai::query()
-            ->when($request->input('ikut') === 'ya', fn ($q) => $q->where('ikut_absensi', true))
-            ->when($request->input('ikut') === 'tidak', fn ($q) => $q->where('ikut_absensi', false))
-            ->when($request->input('masalah') === 'tanpa_finger', fn ($q) => $q->where(fn ($w) => $w->whereNull('finger_id')->orWhereIn('finger_id', ['', '0'])))
-            ->when($request->input('masalah') === 'tanpa_jadwal', fn ($q) => $q->where('ikut_absensi', true)->doesntHave('jadwalKerja'))
-            ->when($request->filled('unit'), fn ($q) => $q->whereHas('kepegawaian', fn ($k) => $k->where('unit_kerja', $request->input('unit'))))
-            ->when($request->filled('q'), function ($q) use ($request) {
-                $kata = '%' . $request->input('q') . '%';
-                $q->where(fn ($w) => $w->where('nama_lengkap', 'like', $kata)->orWhere('nip', 'like', $kata)->orWhere('finger_id', $request->input('q'))
-                    ->orWhereHas('kepegawaian', fn ($k) => $k->where('unit_kerja', 'like', $kata)->orWhere('jabatan', 'like', $kata)));
-            })
-            // Default: pegawai aktif saja (pegawai keluar tidak perlu diatur absensinya).
-            ->when($request->input('status') !== 'semua', fn ($q) => AksesAbsensi::aktif($q));
+        return FilterDaftar::untuk($request)
+            ->cari(['nama_lengkap', 'nip', 'finger_id', 'kepegawaian.unit_kerja', 'kepegawaian.jabatan'], 'Cari pegawai, contoh: Siti atau 1023', 'Cari pegawai menurut nama, NIP, ID mesin, bagian, atau jabatan')
+            ->pilihan('ikut', 'Diabsen', ['ya' => 'Yang ikut absensi', 'tidak' => 'Yang tidak ikut'],
+                fn ($q, $v) => $q->where('ikut_absensi', $v === 'ya'))
+            ->pilihan('masalah', 'Masalah', ['tanpa_jadwal' => 'Jam kerja belum diatur', 'tanpa_finger' => 'Belum punya ID mesin'],
+                fn ($q, $v) => $v === 'tanpa_finger'
+                    ? $q->where(fn ($w) => $w->whereNull('finger_id')->orWhereIn('finger_id', ['', '0']))
+                    : $q->where('ikut_absensi', true)->doesntHave('jadwalKerja'))
+            ->bagian(fn ($q, $v) => $q->whereHas('kepegawaian', fn ($k) => $k->where('unit_kerja', $v)), 'Bagian', 'unit')
+            // Bawaan: pegawai aktif saja (pegawai keluar tidak perlu diatur absensinya).
+            ->pilihan('status', 'Pegawai', ['aktif' => 'Pegawai aktif', 'semua' => 'Termasuk tidak aktif'],
+                fn ($q, $v) => $v === 'semua' ? $q : AksesAbsensi::aktif($q), null, 'aktif')
+            ->pertahankan(['tab'])
+            ->bawaan(30);
+    }
+
+    private function query(Request $request): Builder
+    {
+        return $this->filter($request)->terapkan(DataPegawai::query());
     }
 
     private function aturanJadwal(bool $wajib): array

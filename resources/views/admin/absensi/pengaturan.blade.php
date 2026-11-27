@@ -3,10 +3,10 @@
 @section('content')
 @php
     $ik = \App\Support\Absensi\TampilanAbsensi::IKON;
-    $filterAktif = request()->only(['q', 'unit', 'ikut', 'masalah', 'status']);
+    $filterAktif = request()->only(['q', 'unit', 'ikut', 'masalah', 'status']); // ikut terkirim ke aksi massal (sasaran = semua hasil saringan)
     $hariBawaan = config('hrrab.hari_kerja', [1, 2, 3, 4, 5]);
     $urlTab = fn ($t) => route('admin.absensi.pengaturan', ['tab' => $t]);
-    $adaFilter = (bool) array_filter($filterAktif);
+    $adaFilter = $filter->adaFilter();
     $masalahLabel = ['tanpa_jadwal' => 'Jam kerja belum diatur', 'tanpa_finger' => 'Belum punya ID mesin'];
     // Kartu ringkasan masalah (klik untuk langsung menyaring).
     $kartu = [
@@ -59,31 +59,7 @@
             </nav>
 
             @if ($tab === 'pegawai')
-                <x-filter-bar :action="route('admin.absensi.pengaturan')" id="filterPengaturan"
-                    search="Cari pegawai, contoh: Siti atau 1023" search-label="Cari pegawai menurut nama, NIP, ID mesin, bagian, atau jabatan"
-                    :count="$jumlahFilter" unit="pegawai" :filtered="$adaFilter" :reset="$urlTab('pegawai')">
-                    <x-slot:hidden>
-                        <input type="hidden" name="tab" value="pegawai">
-                        @if (request('masalah'))<input type="hidden" name="masalah" value="{{ request('masalah') }}">@endif
-                        @if (request('status'))<input type="hidden" name="status" value="{{ request('status') }}">@endif
-                    </x-slot:hidden>
-                    <select name="unit" class="form-select form-select-sm" onchange="this.form.submit()" aria-label="Saring bagian">
-                        <option value="">Semua bagian</option>
-                        @foreach ($unitOpsi as $u)<option value="{{ $u }}" @selected(request('unit') === $u)>{{ $u }}</option>@endforeach
-                    </select>
-                    <select name="ikut" class="form-select form-select-sm" onchange="this.form.submit()" aria-label="Saring ikut absensi">
-                        <option value="">Semua pegawai</option>
-                        <option value="ya" @selected(request('ikut') === 'ya')>Yang ikut absensi</option>
-                        <option value="tidak" @selected(request('ikut') === 'tidak')>Yang tidak ikut</option>
-                    </select>
-                    @include('partials.urut', ['urutForm' => 'filterPengaturan'])
-                    @if (isset($masalahLabel[request('masalah')]))
-                        <x-slot:chips>
-                            <x-chip :href="request()->fullUrlWithoutQuery(['masalah', 'page'])" active icon="bi-x-lg" aria-label="Lepas saringan {{ $masalahLabel[request('masalah')] }}">
-                                {{ $masalahLabel[request('masalah')] }}
-                            </x-chip>
-                        </x-slot:chips>
-                    @endif
+                <x-filter-bar :filter="$filter" :count="$jumlahFilter" unit="pegawai">
                     @if ($jumlahFilter)
                         <x-slot:summary>
                             <x-button variant="outline" size="sm" icon="bi-clock" data-massal="jadwal" data-sasaran="filter">Atur jam kerja semua ({{ $jumlahFilter }})</x-button>
@@ -169,7 +145,7 @@
                         <x-table-empty :colspan="6" :icon="$adaFilter ? 'bi-search' : 'bi-people'" :title="$adaFilter ? 'Tidak ada pegawai yang cocok' : 'Belum ada data pegawai'">
                             {{ $adaFilter ? 'Coba kata kunci atau saringan lain.' : 'Data pegawai aktif akan tampil di sini.' }}
                             @if ($adaFilter)
-                                <x-slot:action><x-button :href="$urlTab('pegawai')" variant="secondary" icon="bi-x-circle">Reset filter</x-button></x-slot:action>
+                                <x-slot:action><x-button :href="$filter->urlReset()" variant="secondary" icon="bi-x-circle">Reset filter</x-button></x-slot:action>
                             @endif
                         </x-table-empty>
                     @endforelse
