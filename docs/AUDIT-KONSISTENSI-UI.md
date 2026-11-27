@@ -1,6 +1,8 @@
 # Audit Konsistensi UI — Fase 1 (Audit) & Fase 2 (Desain)
 
-Status: **menunggu persetujuan** — belum ada kode yang diubah. Fase 3 (implementasi) baru jalan setelah Fase 1 & 2 disetujui.
+Status: **disetujui, Fase 3 berjalan.** Keputusan: (1) pencarian memakai **debounce 1,5 dtk** (Enter / tombol Cari = seketika) — bukan Enter-saja; (2)–(5) sesuai usulan: filter Bagian di semua daftar pegawai-terkait, master baru Status Kerja (terkunci sebagian) & Kategori Pengumuman, migrasi dijalankan pengguna, Editor Data dikecualikan.
+
+Progres Fase 3: ✅ langkah 1 (`FilterDaftar` + `x-filter-bar :filter` + `[data-kirim-otomatis]`), ✅ halaman pilot **Pengajuan Lembur**. Berikutnya: Cuti → Izin → Formasi → Mutasi → SP → Evaluasi → Riwayat Kontrak → sisanya.
 
 **Stack nyata:** Laravel + Blade (komponen `<x-…>`), Bootstrap 5, tanpa React/Vue. Karena itu "komponen" di dokumen ini = komponen Blade (`resources/views/components`) + helper PHP, bukan `<PageLayout>` ala React.
 

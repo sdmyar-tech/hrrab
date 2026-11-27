@@ -2,7 +2,9 @@
     Bilah filter daftar (Batch 4): cari + saringan (pilihan/chip/tanggal/urutan) + ringkasan jumlah + Reset filter.
     Dipasang paling atas di dalam <x-card :padding="false">, tepat sebelum <x-table>.
 
-    Server (form GET; cari dikirim lewat Enter / tombol Cari, tidak otomatis saat mengetik):
+    Mode konfigurasi (disarankan): <x-filter-bar :filter="$filter" :count="$daftar->total()" unit="pengajuan" /> — $filter = App\Support\FilterDaftar;
+        slot opsional: chips, summary, hidden. Kontrol dipasang otomatis & dikirim lewat [data-kirim-otomatis].
+    Server (form GET; cari dikirim otomatis setelah berhenti mengetik ±1,5 dtk atau lewat Enter):
         <x-filter-bar :action="route('admin.pegawai.index')" id="filterPegawai" search="Cari pegawai, contoh: Siti"
             :count="$pegawais->total()" unit="pegawai" :filtered="$adaFilter" :reset="route('admin.pegawai.index')">
             <select name="status" class="form-select form-select-sm" onchange="this.form.submit()">…</select>
@@ -24,15 +26,31 @@
     'unit' => 'data',
     'filtered' => false,
     'reset' => null,
+    'filter' => null,
+    'perHalaman' => true,
 ])
 @php
+    // Mode konfigurasi: seluruh bilah dirakit dari objek App\Support\FilterDaftar (definisi yang sama dengan penyaring query).
+    $data = $filter?->untukTampilan();
+    if ($filter) {
+        $action = $action ?? request()->url();
+        $id = $id ?? 'filterDaftar';
+        $search = $data['cari']['placeholder'] ?? null;
+        $searchLabel = $data['cari']['label'] ?? null;
+        $searchName = $data['cari']['nama'] ?? 'q';
+        $filtered = $filter->adaFilter();
+        $reset = $filter->urlReset();
+    }
     $tag = $action ? 'form' : 'div';
     $kataCari = $action ? (string) request($searchName) : '';
 @endphp
 <{{ $tag }} {{ $attributes->merge(['class' => 'hr-filter-bar' . ($action ? ' panel-filter' : '')]) }}
     @if ($action) action="{{ $action }}" method="GET" role="search" @endif @if ($id) id="{{ $id }}" @endif>
     {{ $hidden ?? '' }}
-    @if ($search || trim($slot) !== '')
+    @if ($filter)
+        @foreach ($data['pertahankan'] as $namaTetap => $nilaiTetap)<input type="hidden" name="{{ $namaTetap }}" value="{{ $nilaiTetap }}">@endforeach
+    @endif
+    @if ($search || $filter || trim($slot) !== '')
         <div class="hr-filter-bar-baris">
             @if ($search)
                 <div class="input-group input-group-sm hr-filter-cari">
@@ -43,7 +61,27 @@
                     @if ($action)<button type="submit" class="btn btn-outline-secondary" data-tombol-cari title="Cari (atau tekan Enter)">Cari</button>@endif
                 </div>
             @endif
+            @if ($filter)
+                @foreach ($data['kontrol'] as $k)
+                    @if ($k['tipe'] === 'pilihan')
+                        <select name="{{ $k['nama'] }}" class="form-select form-select-sm" aria-label="Saring {{ mb_strtolower($k['label']) }}" data-kirim-otomatis>
+                            <option value="">Semua {{ mb_strtolower($k['label']) }}</option>
+                            @foreach ($k['opsi'] as $nilaiOpsi => $teksOpsi)<option value="{{ $nilaiOpsi }}" @selected($k['nilai'] === (string) $nilaiOpsi)>{{ $teksOpsi }}</option>@endforeach
+                        </select>
+                    @else
+                        @include('partials.filter-tanggal', ['tanggalLabel' => $k['label'], 'tanggalNama' => $k['nama'] === 'tanggal' ? null : $k['nama'], 'tanggalForm' => $id])
+                    @endif
+                @endforeach
+            @endif
             {{ $slot }}
+            @if ($filter && $data['urut'])
+                @include('partials.urut', ['urutOpsi' => $data['urut']['urutOpsi'], 'urutAktif' => $data['urut']['urutAktif'], 'urutForm' => $id])
+            @endif
+            @if ($filter && $perHalaman)
+                <select name="per_page" class="form-select form-select-sm w-auto" aria-label="Jumlah baris per halaman" title="Jumlah baris per halaman" data-kirim-otomatis>
+                    @foreach ($data['pilihanPerHalaman'] as $n)<option value="{{ $n }}" @selected($data['perHalaman'] === $n)>{{ $n }} / halaman</option>@endforeach
+                </select>
+            @endif
         </div>
     @endif
     @isset($chips)

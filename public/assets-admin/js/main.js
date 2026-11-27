@@ -249,8 +249,20 @@
           try { sessionStorage.setItem(KUNCI, JSON.stringify({ kunci: kunciKotak(input), waktu: Date.now() })); } catch (e) { /* abaikan */ }
           input.form.requestSubmit ? input.form.requestSubmit() : input.form.submit();
         }
-        // Tidak ada pencarian otomatis saat mengetik (mengganggu: halaman dimuat ulang sebelum selesai mengetik).
-        // Pencarian dikirim hanya lewat Enter, tombol "Cari", atau tombol ✕ untuk mengosongkan.
+        // Debounce: dikirim 1,5 detik setelah BERHENTI mengetik (jeda panjang agar nama yang sedang diketik tidak
+        // dicari setengah jalan); tidak dikirim bila isinya kembali seperti semula. Enter / tombol "Cari" / ✕ = seketika.
+        input.addEventListener("input", function (event) {
+          if (event.isComposing || !input.form) {
+            return;
+          }
+          clearTimeout(timer);
+          timer = setTimeout(function () {
+            if (input.value !== terakhir) {
+              terakhir = input.value;
+              kirim();
+            }
+          }, 1500);
+        });
         var tombolCari = input.form && input.form.querySelector("[data-tombol-cari]");
         if (tombolCari) {
           tombolCari.addEventListener("click", function (event) {
@@ -485,6 +497,13 @@
     initSaringLangsung();
     initCariOtomatis();
     initKirimTanggal();
+    // Pilihan filter ([data-kirim-otomatis]): kirim form begitu nilainya berubah (menggantikan onchange="this.form.submit()").
+    document.addEventListener("change", function (event) {
+      var el = event.target;
+      if (el.matches && el.matches("[data-kirim-otomatis]") && el.form) {
+        el.form.requestSubmit ? el.form.requestSubmit() : el.form.submit();
+      }
+    });
     initFilterMemuat();
     initTooltipIkon();
     initTableDropdowns();

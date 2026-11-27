@@ -1,5 +1,5 @@
 {{--
-    Kotak cari di bilah filter daftar. Form dikirim lewat Enter atau tombol "Cari" (main.js: [data-cari-otomatis]), tidak otomatis saat mengetik.
+    Kotak cari di bilah filter daftar. Form dikirim ±1,5 dtk setelah berhenti mengetik, atau seketika lewat Enter / tombol "Cari" (main.js: [data-cari-otomatis]).
     Param: $cariTeks (placeholder umum + contoh isian), $cariLabel (label pembaca layar & tooltip: kolom apa saja yang dicari),
     opsional $cariNama (default "q"), $cariId.
 --}}

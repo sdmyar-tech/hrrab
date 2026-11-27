@@ -1,0 +1,231 @@
+<?php
+
+namespace App\Support;
+
+use App\Models\Unit;
+use App\Models\User;
+use Closure;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+
+/**
+ * Satu definisi filter untuk halaman daftar: dipakai controller (menyaring query) DAN tampilan (`<x-filter-bar :filter>`).
+ *
+ *   $filter = FilterDaftar::untuk($request)
+ *       ->cari(['dataPegawai.nama_lengkap', 'dataPegawai.nip'], 'Cari pegawai, contoh: Siti')
+ *       ->pilihan('status', 'Status', ['pending' => 'Menunggu', ...])
+ *       ->bagian('unit_kerja')
+ *       ->rentangTanggal('tanggal', 'Tanggal')
+ *       ->pertahankan(['bidang']);
+ *   $query = $filter->terapkan($query);          // + $filter->paginasi($query)
+ *
+ * Konvensi parameter URL (satu kamus untuk semua halaman): q, status, jenis, bagian, tanggal_dari/tanggal_sampai
+ * (rentang lain: {nama}_dari/{nama}_sampai), urut, per_page, page. Nilai di luar pilihan diabaikan.
+ */
+final class FilterDaftar
+{
+    /** Ukuran halaman bawaan & pilihan "per halaman" (daftar putih). */
+    public const PER_HALAMAN = 15;
+
+    public const PILIHAN_PER_HALAMAN = [15, 30, 50];
+
+    /** @var list<array<string, mixed>> */
+    private array $kontrol = [];
+
+    /** @var array{kolom: list<string>, placeholder: string, label: string, nama: string}|null */
+    private ?array $cari = null;
+
+    /** @var list<string> parameter lain yang ikut terbawa saat kirim & reset (mis. bidang, tab) */
+    private array $pertahankan = [];
+
+    /** @var array{urutOpsi: array<string,string>, urutAktif: string}|null */
+    private ?array $urut = null;
+
+    private function __construct(private readonly Request $request) {}
+
+    public static function untuk(Request $request): self
+    {
+        return new self($request);
+    }
+
+    /** Kotak cari. Kolom boleh berelasi: 'dataPegawai.nama_lengkap'. */
+    public function cari(array $kolom, string $placeholder, ?string $label = null, string $nama = 'q'): self
+    {
+        $this->cari = ['kolom' => $kolom, 'placeholder' => $placeholder, 'label' => $label ?? $placeholder, 'nama' => $nama];
+
+        return $this;
+    }
+
+    /**
+     * Pilihan tunggal. $terapkan: Closure($query, $nilai) bila bukan kolom biasa; $kolom: nama kolom (bawaan = $nama).
+     *
+     * @param  array<string, string>  $opsi  nilai => label
+     */
+    public function pilihan(string $nama, string $label, array $opsi, ?Closure $terapkan = null, ?string $kolom = null): self
+    {
+        $this->kontrol[] = ['tipe' => 'pilihan', 'nama' => $nama, 'label' => $label, 'opsi' => $opsi, 'terapkan' => $terapkan, 'kolom' => $kolom ?? $nama];
+
+        return $this;
+    }
+
+    /**
+     * Filter Bagian (parameter `bagian`). $kolom = kolom bagian pada tabel utama, atau Closure($query, $nilai) bila lewat relasi.
+     * Opsi mengikuti lingkup pengguna (kepala bagian hanya bagian yang dipimpin).
+     */
+    public function bagian(string|Closure $kolom = 'unit_kerja', string $label = 'Bagian'): self
+    {
+        return $this->pilihan('bagian', $label, array_combine(self::daftarBagian(), self::daftarBagian()), $kolom instanceof Closure ? $kolom : null, $kolom instanceof Closure ? null : $kolom);
+    }
+
+    /** Rentang tanggal: nama 'tanggal' → tanggal_dari/tanggal_sampai; nama lain → {nama}_dari/{nama}_sampai. */
+    public function rentangTanggal(string $kolom, string $label, string $nama = 'tanggal'): self
+    {
+        $this->kontrol[] = ['tipe' => 'tanggal', 'nama' => $nama, 'label' => $label, 'kolom' => $kolom];
+
+        return $this;
+    }
+
+    /** Parameter URL lain yang harus ikut terbawa (hidden) dan tidak hilang saat Reset. */
+    public function pertahankan(array $nama): self
+    {
+        $this->pertahankan = array_values(array_unique([...$this->pertahankan, ...$nama]));
+
+        return $this;
+    }
+
+    /** Pilihan urutan dari Urutan::terapkan(). */
+    public function urut(array $hasilUrutan): self
+    {
+        $this->urut = $hasilUrutan;
+
+        return $this;
+    }
+
+    /** Terapkan semua filter aktif ke query. */
+    public function terapkan($query)
+    {
+        $this->terapkanCari($query);
+        foreach ($this->kontrol as $k) {
+            if ($k['tipe'] === 'pilihan') {
+                $nilai = $this->nilaiPilihan($k);
+                if ($nilai === null) {
+                    continue;
+                }
+                $k['terapkan'] instanceof Closure ? ($k['terapkan'])($query, $nilai) : $query->where($k['kolom'], $nilai);
+            } else {
+                FilterTanggal::terapkanNama($query, $k['kolom'], $this->request, $k['nama']);
+            }
+        }
+
+        return $query;
+    }
+
+    public function paginasi($query)
+    {
+        return $query->paginate($this->perHalaman())->withQueryString();
+    }
+
+    public function perHalaman(): int
+    {
+        $n = (int) $this->request->query('per_page');
+
+        return in_array($n, self::PILIHAN_PER_HALAMAN, true) ? $n : self::PER_HALAMAN;
+    }
+
+    /** Ada filter yang sedang dipakai (cari, pilihan, atau tanggal)? Nilai kosong tidak dihitung. */
+    public function adaFilter(): bool
+    {
+        if ($this->cari && trim((string) $this->request->query($this->cari['nama'])) !== '') {
+            return true;
+        }
+        foreach ($this->kontrol as $k) {
+            if ($k['tipe'] === 'pilihan' ? $this->nilaiPilihan($k) !== null : $this->tanggalAktif($k['nama'])) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /** Alamat halaman ini tanpa filter (parameter yang dipertahankan & per_page tetap). */
+    public function urlReset(): string
+    {
+        $tetap = array_filter($this->request->only([...$this->pertahankan, 'per_page']), fn ($v) => $v !== null && $v !== '');
+
+        return $this->request->url() . ($tetap ? '?' . http_build_query($tetap) : '');
+    }
+
+    /** Data untuk komponen <x-filter-bar>. */
+    public function untukTampilan(): array
+    {
+        $kontrol = array_map(function (array $k) {
+            if ($k['tipe'] === 'pilihan') {
+                $k['nilai'] = (string) ($this->nilaiPilihan($k) ?? '');
+            }
+            unset($k['terapkan']);
+
+            return $k;
+        }, $this->kontrol);
+
+        return [
+            'cari' => $this->cari,
+            'kataCari' => $this->cari ? (string) $this->request->query($this->cari['nama']) : '',
+            'kontrol' => $kontrol,
+            'pertahankan' => array_filter($this->request->only($this->pertahankan), fn ($v) => $v !== null && $v !== ''),
+            'urut' => $this->urut,
+            'perHalaman' => $this->perHalaman(),
+            'pilihanPerHalaman' => self::PILIHAN_PER_HALAMAN,
+        ];
+    }
+
+    /** Daftar bagian yang boleh dipilih pengguna ini (kepala bagian: yang dipimpin; lainnya: semua). */
+    public static function daftarBagian(): array
+    {
+        $user = Auth::user();
+
+        return $user instanceof User && $user->isKepalaBagian() ? array_values($user->unitsDipimpin()) : array_values(Unit::daftar());
+    }
+
+    private function nilaiPilihan(array $k): ?string
+    {
+        $nilai = $this->request->query($k['nama']);
+
+        return is_string($nilai) && $nilai !== '' && array_key_exists($nilai, $k['opsi']) ? $nilai : null;
+    }
+
+    private function tanggalAktif(string $nama): bool
+    {
+        [$dari, $sampai] = FilterTanggal::rentang($this->request, $nama . '_dari', $nama . '_sampai');
+
+        return $dari !== null || $sampai !== null;
+    }
+
+    private function terapkanCari($query): void
+    {
+        $kata = $this->cari ? trim((string) $this->request->query($this->cari['nama'])) : '';
+        if ($kata === '') {
+            return;
+        }
+        $pola = '%' . addcslashes($kata, '%_\\') . '%';
+
+        // Kolom dikelompokkan per relasi: 'a.b.kolom' → relasi 'a.b'.
+        $kelompok = [];
+        foreach ($this->cari['kolom'] as $kolom) {
+            $pos = strrpos($kolom, '.');
+            $kelompok[$pos === false ? '' : substr($kolom, 0, $pos)][] = $pos === false ? $kolom : substr($kolom, $pos + 1);
+        }
+
+        $query->where(function ($w) use ($kelompok, $pola) {
+            foreach ($kelompok as $relasi => $kolom) {
+                $isi = function ($q) use ($kolom, $pola) {
+                    $q->where(function ($x) use ($kolom, $pola) {
+                        foreach ($kolom as $k) {
+                            $x->orWhere($k, 'like', $pola);
+                        }
+                    });
+                };
+                $relasi === '' ? $w->orWhere($isi) : $w->orWhereHas($relasi, $isi);
+            }
+        });
+    }
+}

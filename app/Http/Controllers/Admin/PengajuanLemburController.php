@@ -6,7 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\PengajuanLembur;
 use App\Models\User;
 use App\Support\ExcelExporter;
-use App\Support\FilterTanggal;
+use App\Support\FilterDaftar;
 use App\Support\HitungStatus;
 use App\Support\Notifikasi;
 use App\Support\PengajuanWorkflow;
@@ -23,18 +23,20 @@ class PengajuanLemburController extends Controller
 {
     public function index(Request $request): View
     {
-        $query = $this->filteredQuery($request);
+        $filter = $this->filter($request);
+        $query = $filter->terapkan($this->dasar($request));
         $urut = Urutan::terapkan($query, [
             ...Urutan::tanggal('tgl', 'Tanggal lembur', 'pengajuan_lemburs.tanggal'),
             ...Urutan::tanggal('diajukan', 'Diajukan', 'pengajuan_lemburs.created_at'),
             ...Urutan::abjad('nama', 'Nama', Urutan::namaPegawai('pengajuan_lemburs')),
         ]);
-        $pengajuanLemburs = $query->paginate(15)->withQueryString();
+        $filter->urut($urut);
+        $pengajuanLemburs = $filter->paginasi($query);
         $bidangTabs = PengajuanWorkflow::gmTabCounts(PengajuanLembur::class, Auth::user());
         // Kartu angka: saringan yang sama tanpa status (baca-saja).
         $hitungStatus = HitungStatus::dari($this->filteredQuery($request->duplicate($request->except('status'))));
 
-        return view('admin.pengajuan-lembur.index', compact('pengajuanLemburs', 'bidangTabs', 'hitungStatus') + $urut);
+        return view('admin.pengajuan-lembur.index', compact('pengajuanLemburs', 'bidangTabs', 'hitungStatus', 'filter') + $urut);
     }
 
     public function show(PengajuanLembur $pengajuanLembur): View
@@ -84,27 +86,30 @@ class PengajuanLemburController extends Controller
         return ExcelExporter::download($filename, $headers, $rows, 'Pengajuan Lembur');
     }
 
-    private function filteredQuery(Request $request)
+    /** Definisi filter halaman ini (dipakai daftar & ekspor): cari, status, bagian, rentang tanggal lembur. */
+    private function filter(Request $request): FilterDaftar
+    {
+        return FilterDaftar::untuk($request)
+            ->cari(['dataPegawai.nama_lengkap', 'dataPegawai.nip'], 'Cari pegawai, contoh: Siti', 'Cari pengajuan lembur menurut nama atau NIP pegawai')
+            ->pilihan('status', 'Status', ['pending' => 'Menunggu', 'approved' => 'Disetujui', 'rejected' => 'Ditolak'])
+            ->bagian('unit_kerja')
+            ->rentangTanggal('tanggal', 'Tanggal')
+            ->pertahankan(['bidang']);
+    }
+
+    /** Query dasar: hanya yang boleh dilihat pengguna (+ bidang GM), belum disaring. */
+    private function dasar(Request $request)
     {
         $query = PengajuanLembur::with('dataPegawai.kepegawaian')->latest('tanggal')->latest('id');
         PengajuanWorkflow::scopeVisibleTo($query, Auth::user());
         PengajuanWorkflow::scopeBidangGm($query, Auth::user(), $request->query('bidang', 'saya'));
 
-        if ($search = $request->query('q')) {
-            $query->whereHas('dataPegawai', function ($q) use ($search) {
-                $q->where('nama_lengkap', 'like', "%{$search}%")
-                    ->orWhere('nip', 'like', "%{$search}%");
-            });
-        }
-
-        if ($request->filled('status')) {
-            $query->where('status', $request->string('status'));
-        }
-
-        // Rentang tanggal (urutan terbalik ditukar, tanggal tidak sah diabaikan).
-        FilterTanggal::terapkan($query, 'tanggal', $request);
-
         return $query;
+    }
+
+    private function filteredQuery(Request $request)
+    {
+        return $this->filter($request)->terapkan($this->dasar($request));
     }
 
     public function approve(PengajuanLembur $pengajuanLembur): RedirectResponse

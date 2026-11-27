@@ -4,8 +4,8 @@
 
 @section('content')
 @php
-    $adaFilter = request()->hasAny(['q', 'status', 'tanggal_dari', 'tanggal_sampai']);
-    $reset = route('admin.pengajuan-lembur.index', $bidangTabs ? ['bidang' => request('bidang', 'saya')] : []);
+    $adaFilter = $filter->adaFilter();
+    $reset = $filter->urlReset();
 @endphp
 <main class="dashboard-content">
     <div class="container-fluid">
@@ -19,19 +19,8 @@
         @include('admin.partials.gm-bidang-tabs', ['route' => 'admin.pengajuan-lembur.index', 'bagian' => 'peringatan'])
 
         <x-card :padding="false" aria-label="Daftar pengajuan lembur">
-            <x-filter-bar :action="route('admin.pengajuan-lembur.index')" id="filterLemburForm"
-                search="Cari pegawai, contoh: Siti" search-label="Cari pengajuan lembur menurut nama atau NIP pegawai"
-                :count="$pengajuanLemburs->total()" unit="pengajuan" :filtered="$adaFilter" :reset="$reset">
-                <select name="status" class="form-select form-select-sm" aria-label="Saring status" onchange="this.form.submit()">
-                    <option value="">Semua status</option>
-                    <option value="pending" @selected(request('status') == 'pending')>Menunggu</option>
-                    <option value="approved" @selected(request('status') == 'approved')>Disetujui</option>
-                    <option value="rejected" @selected(request('status') == 'rejected')>Ditolak</option>
-                </select>
-                @include('partials.filter-tanggal', ['tanggalLabel' => 'Tanggal'])
-                @include('partials.urut', ['urutForm' => 'filterLemburForm'])
+            <x-filter-bar :filter="$filter" :count="$pengajuanLemburs->total()" unit="pengajuan">
                 @if ($bidangTabs)
-                    <x-slot:hidden><input type="hidden" name="bidang" value="{{ request('bidang', 'saya') }}"></x-slot:hidden>
                     <x-slot:chips>@include('admin.partials.gm-bidang-tabs', ['route' => 'admin.pengajuan-lembur.index', 'bagian' => 'chip'])</x-slot:chips>
                 @endif
             </x-filter-bar>
