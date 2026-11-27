@@ -36,8 +36,8 @@
         ]],
         'kepegawaian' => ['judul' => 'Kepegawaian', 'langkah' => 'Kepegawaian', 'ikon' => 'bi-briefcase', 'sub' => 'Jabatan dan penempatan Anda saat ini.', 'fields' => [
             ['name' => 'jabatan', 'label' => 'Jabatan', 'type' => 'select', 'value' => $kepegawaian?->jabatan, 'options' => $jabatanOptions, 'required' => true, 'lainnya' => true, 'help' => 'Jabatan utama saat ini. Pilih "Lainnya" bila tidak ada di daftar.'],
-            ['name' => 'unit_kerja', 'label' => 'Bagian', 'type' => 'select', 'value' => $kepegawaian?->unit_kerja, 'options' => config('kepegawaian.unit_kerja'), 'required' => true],
-            ['name' => 'lokasi_kerja', 'label' => 'Lokasi Kerja', 'type' => 'select', 'value' => $kepegawaian?->lokasi_kerja, 'options' => config('kepegawaian.lokasi_kerja'), 'required' => true,
+            ['name' => 'unit_kerja', 'label' => 'Bagian', 'type' => 'select', 'value' => $kepegawaian?->unit_kerja, 'options' => \App\Support\PilihanMaster::bagian($kepegawaian?->unit_kerja), 'required' => true],
+            ['name' => 'lokasi_kerja', 'label' => 'Lokasi Kerja', 'type' => 'select', 'value' => $kepegawaian?->lokasi_kerja, 'options' => \App\Support\PilihanMaster::lokasi($kepegawaian?->lokasi_kerja), 'required' => true,
                 // Lokasi ikut bagian & jabatan (Master Jabatan → Atur lokasi): satu lokasi → terisi otomatis.
                 'attrs' => ['data-lokasi-jabatan' => '[name=jabatan]', 'data-lokasi-unit' => '[name=unit_kerja]']],
             ['name' => 'tanggal_masuk', 'label' => 'Tanggal Masuk', 'type' => 'date', 'value' => optional($kepegawaian?->tanggal_masuk)->format('Y-m-d'), 'required' => true, 'help' => 'Tanggal mulai aktif bekerja. Tanyakan pimpinan bila tidak tahu.'],

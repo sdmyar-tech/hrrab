@@ -43,7 +43,7 @@
                         placeholder="Nama posisi yang tampil ke pelamar, contoh: Guru Matematika SMP" />
                 </div>
                 <div class="col-md-6">
-                    <x-select name="unit_kerja" id="f-unit" label="Bagian" :options="$opsi(config('kepegawaian.unit_kerja'))"
+                    <x-select name="unit_kerja" id="f-unit" label="Bagian" :options="$opsi(\App\Support\PilihanMaster::bagian(old('unit_kerja', $lowongan->unit_kerja ?? '')))"
                         :selected="$lowongan->unit_kerja ?? ''" placeholder="Pilih bagian" required />
                 </div>
                 <div class="col-md-6">
@@ -68,7 +68,7 @@
                     <x-select name="lokasi_kerja" id="f-lokasi" label="Lokasi kerja" placeholder="Pilih lokasi kerja" optional
                         data-lokasi-jabatan="[name=jabatan]" data-lokasi-unit="[name=unit_kerja]" :data-lokasi-bebas="$isAdmin ? '' : null">
                         <option value="" @selected($ubah && $lokasi === '')>Tidak ditentukan</option>
-                        @foreach (config('kepegawaian.lokasi_kerja') as $l)
+                        @foreach (\App\Support\PilihanMaster::lokasi($lokasi) as $l)
                             <option value="{{ $l }}" @selected($lokasi === $l)>{{ $l }}</option>
                         @endforeach
                     </x-select>

@@ -170,7 +170,7 @@
                             <div class="col-12" data-posisi="manual">
                                 <div class="row g-3">
                                     <div class="col-md-6">
-                                        <x-select name="unit_kerja_tujuan" id="unit-tujuan" label="Bagian tujuan" :options="$opsi(config('kepegawaian.unit_kerja'))"
+                                        <x-select name="unit_kerja_tujuan" id="unit-tujuan" label="Bagian tujuan" :options="$opsi(\App\Support\PilihanMaster::bagian(old('unit_kerja_tujuan')))"
                                             placeholder="Pilih bagian" required help="Interview 2 otomatis dengan Kepala Bagian di bagian ini." />
                                     </div>
                                     <div class="col-md-6">
@@ -183,7 +183,7 @@
                                             data-lokasi-jabatan="[name=jabatan_tujuan]" data-lokasi-unit="[name=unit_kerja_tujuan]"
                                             :data-lokasi-bebas="auth()->user()->can('sistem.override') ? '' : null">
                                             <option value="">Tidak ditentukan</option>
-                                            @foreach (config('kepegawaian.lokasi_kerja') as $lk)
+                                            @foreach (\App\Support\PilihanMaster::lokasi(old('lokasi_kerja_tujuan')) as $lk)
                                                 <option value="{{ $lk }}" @selected(old('lokasi_kerja_tujuan') === $lk)>{{ $lk }}</option>
                                             @endforeach
                                         </x-select>

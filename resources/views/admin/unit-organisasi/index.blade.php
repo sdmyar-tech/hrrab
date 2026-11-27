@@ -39,6 +39,7 @@
                         <td class="kolom-no text-muted hr-angka">{{ $u->urutan }}</td>
                         <td class="kolom-penuh">
                             <span class="hr-sel-judul">{{ $u->nama }}</span>
+                            @unless ($u->sedangAktif())<x-badge tone="neutral" icon="bi-pause-circle" data-nonaktif>Nonaktif</x-badge>@endunless
                             @if ($u->keterangan)<span class="hr-sel-sub">{{ $u->keterangan }}</span>@endif
                         </td>
                         <td>
@@ -62,6 +63,16 @@
                                 <x-icon-button icon="bi-pencil" label="Ubah unit" data-bs-toggle="modal" data-bs-target="#modalUbahUnitOrg"
                                     data-url="{{ route('admin.master-unit.update', $u) }}" data-nama="{{ $u->nama }}" data-urutan="{{ $u->urutan }}" data-keterangan="{{ $u->keterangan }}"
                                     data-bagian-ids="{{ $u->bagians->pluck('id')->toJson() }}" data-unit-id="{{ $u->id }}" />
+                                <form action="{{ route('admin.master-unit.aktif', $u) }}" method="POST">
+                                    @csrf
+                                    @if ($u->sedangAktif())
+                                        <x-icon-button type="submit" icon="bi-toggle-on" label="Nonaktifkan unit" data-confirm="true" data-icon="warning"
+                                            data-title="Nonaktifkan unit?" data-text="Unit {{ $u->nama }} tidak akan muncul sebagai pilihan baru di formulir. Data lama yang memakainya tetap utuh."
+                                            data-confirm-text="Ya, Nonaktifkan" data-cancel-text="Batal" />
+                                    @else
+                                        <x-icon-button type="submit" icon="bi-toggle-off" tone="warning" label="Aktifkan kembali unit" />
+                                    @endif
+                                </form>
                                 <form action="{{ route('admin.master-unit.destroy', $u) }}" method="POST">
                                     @csrf @method('DELETE')
                                     <x-icon-button type="submit" icon="bi-trash" label="Hapus unit" tone="danger" data-confirm="true" data-icon="warning"

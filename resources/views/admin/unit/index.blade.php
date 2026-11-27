@@ -52,6 +52,7 @@
                         <td class="kolom-no text-muted hr-angka">{{ $u->urutan }}</td>
                         <td class="kolom-penuh">
                             <span class="hr-sel-judul">{{ $u->nama }}</span>
+                            @unless ($u->sedangAktif())<x-badge tone="neutral" icon="bi-pause-circle" data-nonaktif>Nonaktif</x-badge>@endunless
                             @if ($u->keterangan)<span class="hr-sel-sub">{{ $u->keterangan }}</span>@endif
                         </td>
                         <td class="kolom-penuh">
@@ -82,6 +83,16 @@
                                 @if ($bisaKelola)
                                     <x-icon-button icon="bi-pencil" label="Ubah bagian" data-bs-toggle="modal" data-bs-target="#modalUbahUnit"
                                         data-url="{{ route('admin.unit.update', $u) }}" data-nama="{{ $u->nama }}" data-urutan="{{ $u->urutan }}" data-keterangan="{{ $u->keterangan }}" />
+                                <form action="{{ route('admin.unit.aktif', $u) }}" method="POST">
+                                    @csrf
+                                    @if ($u->sedangAktif())
+                                        <x-icon-button type="submit" icon="bi-toggle-on" label="Nonaktifkan bagian" data-confirm="true" data-icon="warning"
+                                            data-title="Nonaktifkan bagian?" data-text="Bagian {{ $u->nama }} tidak akan muncul sebagai pilihan baru di formulir. Data lama yang memakainya tetap utuh."
+                                            data-confirm-text="Ya, Nonaktifkan" data-cancel-text="Batal" />
+                                    @else
+                                        <x-icon-button type="submit" icon="bi-toggle-off" tone="warning" label="Aktifkan kembali bagian" />
+                                    @endif
+                                </form>
                                     <form action="{{ route('admin.unit.destroy', $u) }}" method="POST">
                                         @csrf @method('DELETE')
                                         <x-icon-button type="submit" icon="bi-trash" label="Hapus bagian" tone="danger" data-confirm="true" data-icon="warning"

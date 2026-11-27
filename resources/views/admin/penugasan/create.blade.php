@@ -12,7 +12,7 @@
         ? route('admin.penugasan.tambah', array_filter(['pegawai' => $pegawai?->id, 'jenis' => $j]))
         : route('admin.penugasan.create', ['pegawai' => $pegawai, 'jenis' => $j]);
     $urlKembali = $dariDaftar ? route('admin.penugasan.index') : route('admin.pegawai.show', ['pegawai' => $pegawai, 'tab' => 'penugasan']);
-    $units = config('kepegawaian.unit_kerja');
+    $units = \App\Support\PilihanMaster::bagian(old('unit_kerja'));
     $judul = $mutasi ? 'Mutasi Pegawai' : 'Tambah Rangkap Tugas';
 @endphp
 <main class="dashboard-content">
@@ -94,7 +94,7 @@
                                     <div class="col-md-6">
                                         {{-- Lokasi baru ikut jabatan (satu lokasi → otomatis); diterapkan ke data pegawai saat mutasi berlaku. --}}
                                         <x-select name="lokasi_kerja" id="f-lokasi-kerja" label="Lokasi Kerja Baru" optional
-                                            :options="array_combine(config('kepegawaian.lokasi_kerja'), config('kepegawaian.lokasi_kerja'))"
+                                            :options="\App\Support\PilihanMaster::peta(\App\Support\PilihanMaster::lokasi(old('lokasi_kerja', $pegawai->kepegawaian?->lokasi_kerja)))"
                                             :selected="old('lokasi_kerja', $pegawai->kepegawaian?->lokasi_kerja)" placeholder="Tetap / ikut jabatan"
                                             data-lokasi-jabatan="[name=jabatan]" data-lokasi-unit="[name=unit_kerja]" :data-lokasi-bebas="$bebasAdmin"
                                             help="Ikut berlaku saat mutasi berlaku." field-class="mb-0" />

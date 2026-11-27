@@ -71,6 +71,15 @@ class UnitOrganisasiController extends Controller
             . ($diperbarui ? " Unit {$diperbarui} data pegawai disesuaikan dengan bagiannya." : '');
     }
 
+    /** Aktifkan / nonaktifkan: nonaktif = tidak jadi pilihan baru di form; data lama yang memakainya tetap utuh. */
+    public function aktif(UnitOrganisasi $unitOrganisasi): RedirectResponse
+    {
+        $unitOrganisasi->update(['aktif' => ! $unitOrganisasi->sedangAktif()]);
+
+        return back()->with('success', $unitOrganisasi->aktif
+            ? "Unit {$unitOrganisasi->nama} diaktifkan kembali."
+            : "Unit {$unitOrganisasi->nama} dinonaktifkan: tidak muncul sebagai pilihan baru, data lama tetap utuh.");
+    }
     public function destroy(UnitOrganisasi $unitOrganisasi): RedirectResponse
     {
         if ($pakai = array_sum($unitOrganisasi->pemakaian())) {

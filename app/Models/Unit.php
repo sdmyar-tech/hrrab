@@ -17,7 +17,7 @@ use Illuminate\Validation\ValidationException;
  */
 class Unit extends Model
 {
-    use Concerns\DicatatLog;
+    use Concerns\DicatatLog, Concerns\PunyaStatusAktif;
 
     public const CACHE_KEY = 'master.unit';
 
@@ -26,9 +26,9 @@ class Unit extends Model
     /** Kolom nama unit di tabel lain yang ikut diperbarui saat unit diganti nama. */
     private const KOLOM_UNIT = ['unit_kerja', 'unit_kerja_tujuan'];
 
-    protected $fillable = ['nama', 'urutan', 'keterangan', 'unit_organisasi_id'];
+    protected $fillable = ['nama', 'aktif', 'urutan', 'keterangan', 'unit_organisasi_id'];
 
-    protected $casts = ['urutan' => 'integer'];
+    protected $casts = ['urutan' => 'integer', 'aktif' => 'boolean'];
 
     protected static function booted(): void
     {

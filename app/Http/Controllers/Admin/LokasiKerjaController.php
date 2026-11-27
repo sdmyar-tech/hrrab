@@ -59,6 +59,15 @@ class LokasiKerjaController extends Controller
             : "Lokasi kerja {$lama} diganti menjadi {$lokasiKerja->nama}." . ($jumlah ? " {$jumlah} data ikut diperbarui." : ''));
     }
 
+    /** Aktifkan / nonaktifkan: nonaktif = tidak jadi pilihan baru di form; data lama yang memakainya tetap utuh. */
+    public function aktif(LokasiKerja $lokasiKerja): RedirectResponse
+    {
+        $lokasiKerja->update(['aktif' => ! $lokasiKerja->sedangAktif()]);
+
+        return back()->with('success', $lokasiKerja->aktif
+            ? "Lokasi kerja {$lokasiKerja->nama} diaktifkan kembali."
+            : "Lokasi kerja {$lokasiKerja->nama} dinonaktifkan: tidak muncul sebagai pilihan baru, data lama tetap utuh.");
+    }
     public function destroy(LokasiKerja $lokasiKerja): RedirectResponse
     {
         if ($pakai = array_sum($lokasiKerja->pemakaian())) {

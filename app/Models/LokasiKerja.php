@@ -13,7 +13,7 @@ use Illuminate\Support\Facades\Schema;
  */
 class LokasiKerja extends Model
 {
-    use Concerns\DicatatLog;
+    use Concerns\DicatatLog, Concerns\PunyaStatusAktif;
 
     public const CACHE_KEY = 'master.lokasi-kerja';
 
@@ -24,9 +24,9 @@ class LokasiKerja extends Model
         ['lamarans', 'lokasi_kerja_tujuan'],
     ];
 
-    protected $fillable = ['nama', 'urutan', 'keterangan'];
+    protected $fillable = ['nama', 'aktif', 'urutan', 'keterangan'];
 
-    protected $casts = ['urutan' => 'integer'];
+    protected $casts = ['urutan' => 'integer', 'aktif' => 'boolean'];
 
     protected static function booted(): void
     {

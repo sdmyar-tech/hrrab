@@ -15,7 +15,7 @@ use Illuminate\Support\Facades\Schema;
  */
 class UnitOrganisasi extends Model
 {
-    use Concerns\DicatatLog;
+    use Concerns\DicatatLog, Concerns\PunyaStatusAktif;
 
     public const CACHE_KEY = 'master.unit-organisasi';
 
@@ -24,9 +24,9 @@ class UnitOrganisasi extends Model
         ['kepegawaians', 'unit_organisasi'],
     ];
 
-    protected $fillable = ['nama', 'urutan', 'keterangan'];
+    protected $fillable = ['nama', 'aktif', 'urutan', 'keterangan'];
 
-    protected $casts = ['urutan' => 'integer'];
+    protected $casts = ['urutan' => 'integer', 'aktif' => 'boolean'];
 
     protected static function booted(): void
     {

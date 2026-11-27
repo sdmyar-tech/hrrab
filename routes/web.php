@@ -209,6 +209,7 @@ Route::middleware(['auth', 'nocache'])->group(function () {
             Route::middleware('can:sistem.master.manage')->group(function () {
                 Route::post('/', [AdminUnitController::class, 'store'])->name('store');
                 Route::put('/{unit}', [AdminUnitController::class, 'update'])->name('update');
+                Route::post('/{unit}/aktif', [AdminUnitController::class, 'aktif'])->name('aktif');
                 Route::delete('/{unit}', [AdminUnitController::class, 'destroy'])->name('destroy');
             });
         });
@@ -219,6 +220,7 @@ Route::middleware(['auth', 'nocache'])->group(function () {
             Route::get('/export', [AdminUnitOrganisasiController::class, 'export'])->name('export');
             Route::post('/', [AdminUnitOrganisasiController::class, 'store'])->name('store');
             Route::put('/{unitOrganisasi}', [AdminUnitOrganisasiController::class, 'update'])->name('update');
+            Route::post('/{unitOrganisasi}/aktif', [AdminUnitOrganisasiController::class, 'aktif'])->name('aktif');
             Route::delete('/{unitOrganisasi}', [AdminUnitOrganisasiController::class, 'destroy'])->name('destroy');
         });
 
@@ -251,6 +253,7 @@ Route::middleware(['auth', 'nocache'])->group(function () {
             Route::get('/export', [AdminLokasiKerjaController::class, 'export'])->name('export');
             Route::post('/', [AdminLokasiKerjaController::class, 'store'])->name('store');
             Route::put('/{lokasiKerja}', [AdminLokasiKerjaController::class, 'update'])->name('update');
+            Route::post('/{lokasiKerja}/aktif', [AdminLokasiKerjaController::class, 'aktif'])->name('aktif');
             Route::delete('/{lokasiKerja}', [AdminLokasiKerjaController::class, 'destroy'])->name('destroy');
         });
 

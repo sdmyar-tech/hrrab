@@ -2710,3 +2710,6 @@ thead .rl-kol-hak { z-index: 3; background: var(--admin-surface-soft); }
 /* Bilah filter berbasis konfigurasi (x-filter-bar :filter): pilihan dengan teks panjang (mis. judul lowongan) tidak melebarkan baris. */
 @media (min-width: 576px) { .hr-filter-bar .hr-filter-bar-baris > select.form-select { max-width: 16rem; } }
 .hr-filter-bar .filter-bulan { width: auto; flex-wrap: nowrap; }
+
+/* Master nonaktif: baris diredupkan (tetap terbaca) — dipakai Bagian, Unit, Lokasi Kerja. */
+.hr-card table tbody tr:has(.hr-badge-neutral[data-nonaktif]) { opacity: .65; }

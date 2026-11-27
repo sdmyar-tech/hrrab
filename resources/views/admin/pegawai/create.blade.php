@@ -147,7 +147,7 @@
                                     placeholder="Nomor induk pegawai, contoh: 0101199001012020001" optional field-class="mb-0" />
                             </div>
                             <div class="col-md-6">
-                                <x-select name="unit_kerja" id="f-unit-kerja" label="Bagian" :options="$opsi(config('kepegawaian.unit_kerja'))"
+                                <x-select name="unit_kerja" id="f-unit-kerja" label="Bagian" :options="$opsi(\App\Support\PilihanMaster::bagian(old('unit_kerja', $p->kepegawaian->unit_kerja ?? '')))"
                                     :selected="$p->kepegawaian->unit_kerja ?? ''" placeholder="Pilih bagian" :required="$wajib('unit_kerja')" field-class="mb-0" />
                             </div>
                             <div class="col-md-6">
@@ -160,7 +160,7 @@
                                     :selected="$p->kepegawaian->jabatan_tambahan ?? ''" placeholder="Tidak ada" help="Isi bila pegawai memegang lebih dari satu jabatan." field-class="mb-0" />
                             </div>
                             <div class="col-md-6">
-                                <x-select name="unit_organisasi" id="f-unit-organisasi" label="Unit" optional :options="$opsi(\App\Models\UnitOrganisasi::daftar())"
+                                <x-select name="unit_organisasi" id="f-unit-organisasi" label="Unit" optional :options="$opsi(\App\Support\PilihanMaster::unit(old('unit_organisasi', $p->kepegawaian->unit_organisasi ?? '')))"
                                     :selected="$p->kepegawaian->unit_organisasi ?? ''" placeholder="Tanpa unit" aria-describedby="f-unit-organisasi-info" field-class="mb-0"
                                     data-unit-bagian="[name=unit_kerja]" />
                                 <div class="form-text" id="f-unit-organisasi-info">
@@ -168,7 +168,7 @@
                                 </div>
                             </div>
                             <div class="col-md-6">
-                                <x-select name="lokasi_kerja" id="f-lokasi-kerja" label="Lokasi Kerja" :options="$opsi(config('kepegawaian.lokasi_kerja'))"
+                                <x-select name="lokasi_kerja" id="f-lokasi-kerja" label="Lokasi Kerja" :options="$opsi(\App\Support\PilihanMaster::lokasi(old('lokasi_kerja', $p->kepegawaian->lokasi_kerja ?? '')))"
                                     :selected="$p->kepegawaian->lokasi_kerja ?? ''" placeholder="Pilih lokasi kerja" :required="$wajib('lokasi_kerja')" field-class="mb-0"
                                     data-lokasi-jabatan="[name=jabatan]" data-lokasi-unit="[name=unit_kerja]" :data-lokasi-bebas="$longgar ? '' : null" />
                             </div>
