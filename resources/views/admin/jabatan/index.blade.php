@@ -67,6 +67,7 @@
                         data-units='@json($j->units->pluck('nama'))' data-unit-ids='@json($j->units->pluck('id'))'>
                         <td class="kolom-penuh">
                             <button type="button" class="jb-nama" data-ubah-jabatan title="Klik untuk mengubah nama / bagian">{{ $j->nama }}</button>
+                            @unless ($j->sedangAktif())<x-badge tone="neutral" icon="bi-pause-circle" data-nonaktif>Nonaktif</x-badge>@endunless
                         </td>
                         <td>
                             <span class="jb-unit">
@@ -99,7 +100,16 @@
                                     {{-- Pengganti selebar tombol agar ikon antarbaris tetap sejajar. --}}
                                     <span class="hr-ikon-btn invisible" aria-hidden="true"></span>
                                 @endif
-                                @if ($n)
+                                <form action="{{ route('admin.jabatan.aktif', $j) }}" method="POST">
+                                    @csrf
+                                    @if ($j->sedangAktif())
+                                        <x-icon-button type="submit" icon="bi-toggle-on" label="Nonaktifkan jabatan" data-confirm="true" data-icon="warning"
+                                            data-title="Nonaktifkan jabatan?" data-text="Jabatan {{ $j->nama }} tidak akan muncul sebagai pilihan baru di formulir. Data lama yang memakainya tetap utuh."
+                                            data-confirm-text="Ya, Nonaktifkan" data-cancel-text="Batal" />
+                                    @else
+                                        <x-icon-button type="submit" icon="bi-toggle-off" tone="warning" label="Aktifkan kembali jabatan" />
+                                    @endif
+                                </form>                                @if ($n)
                                     <x-icon-button icon="bi-trash" tone="danger" label="Hapus (pilih pengganti)"
                                         data-bs-toggle="modal" data-bs-target="#modalHapusJabatan"
                                         data-url="{{ route('admin.jabatan.destroy', $j) }}" data-id="{{ $j->id }}" data-nama="{{ $j->nama }}" data-dipakai="{{ $n }}" />

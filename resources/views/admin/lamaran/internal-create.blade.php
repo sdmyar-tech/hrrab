@@ -277,7 +277,7 @@
         // bagian dengan satu jabatan → langsung terisi. Perubahan jabatan ikut mengisi lokasi (partials.lokasi-ikut-jabatan).
         const unit = document.getElementById('unit-tujuan');
         const jabatan = document.getElementById('jabatan-tujuan');
-        const semuaJabatan = @json(\App\Models\Jabatan::daftar());
+        const semuaJabatan = @json(\App\Support\PilihanMaster::jabatan(old('jabatan_tujuan')));
         const jabatanPerUnit = @json($jabatanPerUnit);
         const jabatanLama = @json(old('jabatan_tujuan'));
         const BEBAS = @json(auth()->user()->can('sistem.override'));

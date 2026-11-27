@@ -20,12 +20,15 @@ class Jabatan extends Model
 
     public const CACHE_LOKASI = 'master.jabatan-lokasi';
 
-    protected $fillable = ['nama'];
+    protected $fillable = ['nama', 'aktif'];
+
+    protected $casts = ['aktif' => 'boolean'];
 
     protected static function booted(): void
     {
         $lupakan = function () {
             Cache::forget(self::CACHE_KEY);
+            Cache::forget(self::CACHE_KEY . '.aktif');
             Cache::forget(self::CACHE_PER_UNIT);
             Cache::forget(self::CACHE_LOKASI);
         };
@@ -121,9 +124,11 @@ class Jabatan extends Model
             return [];
         }
 
+        // Hanya jabatan AKTIF yang jadi pilihan (nilai lama yang sudah tersimpan tetap sah: dicek hanya bila nilainya berubah).
         return Cache::rememberForever(self::CACHE_PER_UNIT, fn () => DB::table('jabatan_unit')
             ->join('jabatans', 'jabatans.id', '=', 'jabatan_unit.jabatan_id')
             ->join('units', 'units.id', '=', 'jabatan_unit.unit_id')
+            ->when(Schema::hasColumn('jabatans', 'aktif'), fn ($q) => $q->where('jabatans.aktif', true))
             ->orderBy('jabatans.nama')
             ->get(['units.nama as unit', 'jabatans.nama as jabatan'])
             ->groupBy('unit')
@@ -142,6 +147,21 @@ class Jabatan extends Model
         }
 
         return Cache::rememberForever(self::CACHE_KEY, fn () => self::orderBy('nama')->pluck('nama')->all());
+    }
+
+    public function sedangAktif(): bool
+    {
+        return (bool) ($this->aktif ?? true);
+    }
+
+    /** @return list<string> nama jabatan AKTIF (pilihan baru di form); sebelum migrasi: semua */
+    public static function daftarAktif(): array
+    {
+        if (! Schema::hasTable('jabatans') || ! Schema::hasColumn('jabatans', 'aktif')) {
+            return self::daftar();
+        }
+
+        return Cache::rememberForever(self::CACHE_KEY . '.aktif', fn () => self::where('aktif', true)->orderBy('nama')->pluck('nama')->all());
     }
 
     /** Jumlah data yang memakai jabatan ini (jabatan utama, tambahan, penugasan, lowongan, formasi). */

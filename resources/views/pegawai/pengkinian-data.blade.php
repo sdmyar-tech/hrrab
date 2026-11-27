@@ -12,7 +12,7 @@
     $dokumen = $employee?->dokumen;
     $kosong = fn ($value) => is_null($value) || $value === '' || $value === [];
 
-    $jabatanOptions = [...\App\Models\Jabatan::daftar(), 'Lainnya'];
+    $jabatanOptions = [...\App\Support\PilihanMaster::jabatan($kepegawaian?->jabatan), 'Lainnya'];
     $infoFile = 'PDF/JPG/PNG, maks. 2 MB.';
 
     $bagian = [

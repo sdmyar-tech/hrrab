@@ -111,6 +111,15 @@ class JabatanController extends Controller
             ->with('jabatan_disorot', $jabatan->id);
     }
 
+    /** Aktifkan / nonaktifkan: nonaktif = tidak jadi pilihan baru di form; data lama yang memakainya tetap utuh. */
+    public function aktif(Jabatan $jabatan): RedirectResponse
+    {
+        $jabatan->update(['aktif' => ! $jabatan->sedangAktif()]);
+
+        return back()->with('success', $jabatan->aktif
+            ? "Jabatan {$jabatan->nama} diaktifkan kembali."
+            : "Jabatan {$jabatan->nama} dinonaktifkan: tidak muncul sebagai pilihan baru, data lama tetap utuh.");
+    }
     public function destroy(Request $request, Jabatan $jabatan): RedirectResponse
     {
         $request->validate([

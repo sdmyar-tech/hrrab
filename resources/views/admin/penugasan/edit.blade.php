@@ -6,7 +6,7 @@
 @section('content')
 @php
     $units = \App\Support\PilihanMaster::bagian(old('unit_kerja', $penugasan->unit_kerja));
-    $daftarJabatan = \App\Models\Jabatan::daftar();
+    $daftarJabatan = \App\Support\PilihanMaster::jabatan(old('jabatan', $penugasan->jabatan));
     $urlKembali = route('admin.pegawai.show', ['pegawai' => $penugasan->data_pegawai_id, 'tab' => 'penugasan']);
     $pg = $penugasan->dataPegawai;
 @endphp

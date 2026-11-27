@@ -151,12 +151,12 @@
                                     :selected="$p->kepegawaian->unit_kerja ?? ''" placeholder="Pilih bagian" :required="$wajib('unit_kerja')" field-class="mb-0" />
                             </div>
                             <div class="col-md-6">
-                                <x-select name="jabatan" id="f-jabatan" label="Jabatan Utama" :options="$opsi(\App\Models\Jabatan::daftar())" data-jabatan-unit="[name=unit_kerja]" :data-jabatan-bebas="$longgar ? '' : null"
+                                <x-select name="jabatan" id="f-jabatan" label="Jabatan Utama" :options="$opsi(\App\Support\PilihanMaster::jabatan(old('jabatan', $p->kepegawaian->jabatan ?? '')))" data-jabatan-unit="[name=unit_kerja]" :data-jabatan-bebas="$longgar ? '' : null"
                                     :selected="$p->kepegawaian->jabatan ?? ''" placeholder="Pilih jabatan utama" help="Hanya jabatan di bagian terpilih."
                                     :required="$wajib('jabatan')" field-class="mb-0" />
                             </div>
                             <div class="col-md-6">
-                                <x-select name="jabatan_tambahan" id="f-jabatan-tambahan" label="Jabatan Tambahan" optional :options="$opsi(\App\Models\Jabatan::daftar())" data-jabatan-unit="[name=unit_kerja]" :data-jabatan-bebas="$longgar ? '' : null"
+                                <x-select name="jabatan_tambahan" id="f-jabatan-tambahan" label="Jabatan Tambahan" optional :options="$opsi(\App\Support\PilihanMaster::jabatan(old('jabatan_tambahan', $p->kepegawaian->jabatan_tambahan ?? '')))" data-jabatan-unit="[name=unit_kerja]" :data-jabatan-bebas="$longgar ? '' : null"
                                     :selected="$p->kepegawaian->jabatan_tambahan ?? ''" placeholder="Tidak ada" help="Isi bila pegawai memegang lebih dari satu jabatan." field-class="mb-0" />
                             </div>
                             <div class="col-md-6">

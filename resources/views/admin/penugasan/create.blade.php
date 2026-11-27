@@ -85,7 +85,7 @@
                                 <div class="col-md-6">
                                     {{-- Hanya jabatan bagian terpilih (partials.jabatan-ikut-unit); satu jabatan → langsung terisi. --}}
                                     <x-select name="jabatan" id="f-jabatan" :label="$mutasi ? 'Jabatan Baru' : 'Jabatan di Bagian Rangkap'"
-                                        :options="array_combine(\App\Models\Jabatan::daftar(), \App\Models\Jabatan::daftar())"
+                                        :options="\App\Support\PilihanMaster::peta(\App\Support\PilihanMaster::jabatan(old('jabatan', $mutasi ? $utama?->jabatan : '')))"
                                         :selected="old('jabatan', $mutasi ? $utama?->jabatan : '')" :required="$mutasi" :optional="! $mutasi"
                                         placeholder="Pilih jabatan" data-jabatan-unit="[name=unit_kerja]" :data-jabatan-bebas="$bebasAdmin"
                                         help="Hanya jabatan di bagian terpilih." field-class="mb-0" />

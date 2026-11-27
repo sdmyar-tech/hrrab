@@ -30,6 +30,12 @@ final class PilihanMaster
         return self::gabung(UnitOrganisasi::daftarAktif(), $sekarang);
     }
 
+    /** @return list<string> jabatan aktif (+ $sekarang) */
+    public static function jabatan(?string $sekarang = null): array
+    {
+        return self::gabung(\App\Models\Jabatan::daftarAktif(), $sekarang);
+    }
+
     /** [nilai => nilai] untuk <x-select :options>. */
     public static function peta(array $daftar): array
     {

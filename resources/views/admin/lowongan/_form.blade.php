@@ -48,7 +48,7 @@
                 </div>
                 <div class="col-md-6">
                     {{-- Opsi disusun skrip partials.jabatan-ikut-unit: hanya jabatan di bagian terpilih (Admin: + jabatan lainnya). --}}
-                    <x-select name="jabatan" id="f-jabatan" label="Jabatan" :options="$opsi(\App\Models\Jabatan::daftar())"
+                    <x-select name="jabatan" id="f-jabatan" label="Jabatan" :options="$opsi(\App\Support\PilihanMaster::jabatan(old('jabatan', $lowongan->jabatan ?? '')))"
                         :selected="$lowongan->jabatan ?? ''" placeholder="Pilih jabatan" required data-jabatan-unit="[name=unit_kerja]" :data-jabatan-bebas="$isAdmin ? '' : null"
                         help="Hanya jabatan di bagian terpilih." />
                 </div>
