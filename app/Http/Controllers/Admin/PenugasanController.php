@@ -9,7 +9,7 @@ use App\Models\PengajuanCuti;
 use App\Models\PengajuanLembur;
 use App\Models\Penugasan;
 use App\Support\ExcelExporter;
-use App\Support\FilterTanggal;
+use App\Support\FilterDaftar;
 use App\Support\Izin;
 use App\Support\Notifikasi;
 use App\Support\PenugasanService;
@@ -30,17 +30,20 @@ class PenugasanController extends Controller
     public function index(Request $request): View
     {
         $hariIni = now()->toDateString();
-        $query = $this->filteredQuery($request);
+        $filter = $this->filter($request);
+        $query = $filter->terapkan($this->dasar());
         $urut = Urutan::terapkan($query, [
             ...Urutan::tanggal('diperbarui', 'Diperbarui', 'penugasans.updated_at'),
             ...Urutan::tanggal('mulai', 'Tanggal mulai', 'penugasans.tanggal_mulai'),
             ...Urutan::abjad('nama', 'Nama', Urutan::namaPegawai('penugasans')),
             ...Urutan::abjad('unit', 'Bagian', 'penugasans.unit_kerja'),
         ]);
+        $filter->urut($urut);
 
         return view('admin.penugasan.index', [
             ...$urut,
-            'penugasans' => $query->paginate(20)->withQueryString(),
+            'penugasans' => $filter->paginasi($query),
+            'filter' => $filter,
             'unitsTanpaKepala' => PenugasanService::unitsTanpaKepala(),
             'jumlahRangkapAktif' => Penugasan::aktif()->where('is_utama', false)->count(),
             'jumlahTerjadwal' => Penugasan::where('tanggal_mulai', '>', $hariIni)->count(),
@@ -70,33 +73,33 @@ class PenugasanController extends Controller
         ], $rows, 'Mutasi & Rangkap');
     }
 
+    /** Definisi filter halaman ini (dipakai daftar & ekspor). */
+    private function filter(Request $request): FilterDaftar
+    {
+        $hariIni = now()->toDateString();
+
+        return FilterDaftar::untuk($request)
+            ->cari(['unit_kerja', 'dataPegawai.nama_lengkap', 'dataPegawai.nip'], 'Cari pegawai atau bagian, contoh: Siti atau SMK', 'Cari mutasi/rangkap menurut nama pegawai, NIP, atau bagian')
+            ->pilihan('status', 'Status', ['berlaku' => 'Berlaku', 'terjadwal' => 'Terjadwal', 'selesai' => 'Selesai'], fn ($q, $v) => match ($v) {
+                'berlaku' => $q->aktif(),
+                'terjadwal' => $q->where('tanggal_mulai', '>', $hariIni),
+                'selesai' => $q->where('tanggal_selesai', '<', $hariIni),
+            })
+            ->pilihan('jenis', 'Jenis', [Penugasan::JENIS_MUTASI => 'Mutasi', Penugasan::JENIS_RANGKAP => 'Rangkap'])
+            ->bagian('unit_kerja')
+            ->rentangTanggal('tanggal_mulai', 'Mulai')
+            ->rentangTanggal('tanggal_selesai', 'Selesai', 'selesai');
+    }
+
+    /** Query dasar: seluruh mutasi/rangkap (tanpa catatan awal), belum disaring. */
+    private function dasar()
+    {
+        return Penugasan::with(['dataPegawai.kepegawaian', 'dibuatOleh'])->where('jenis', '!=', Penugasan::JENIS_AWAL);
+    }
+
     private function filteredQuery(Request $request)
     {
-        $query = Penugasan::with(['dataPegawai.kepegawaian', 'dibuatOleh'])
-            ->where('jenis', '!=', Penugasan::JENIS_AWAL);
-
-        if (in_array($jenis = $request->query('jenis'), [Penugasan::JENIS_MUTASI, Penugasan::JENIS_RANGKAP], true)) {
-            $query->where('jenis', $jenis);
-        }
-
-        $hariIni = now()->toDateString();
-        match ($request->query('status')) {
-            'berlaku' => $query->aktif(),
-            'terjadwal' => $query->where('tanggal_mulai', '>', $hariIni),
-            'selesai' => $query->where('tanggal_selesai', '<', $hariIni),
-            default => null,
-        };
-
-        if ($search = $request->query('q')) {
-            $query->where(fn ($q) => $q->where('unit_kerja', 'like', "%{$search}%")
-                ->orWhereHas('dataPegawai', fn ($p) => $p->where('nama_lengkap', 'like', "%{$search}%")->orWhere('nip', 'like', "%{$search}%")));
-        }
-
-        // Rentang tanggal mulai berlaku.
-        FilterTanggal::terapkan($query, 'tanggal_mulai', $request);
-        FilterTanggal::terapkanSelesai($query, 'tanggal_selesai', $request);
-
-        return $query;
+        return $this->filter($request)->terapkan($this->dasar());
     }
 
     /** Dari detail pegawai: pegawai sudah tetap. */

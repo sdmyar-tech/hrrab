@@ -68,6 +68,11 @@
                             <option value="">Semua {{ mb_strtolower($k['label']) }}</option>
                             @foreach ($k['opsi'] as $nilaiOpsi => $teksOpsi)<option value="{{ $nilaiOpsi }}" @selected($k['nilai'] === (string) $nilaiOpsi)>{{ $teksOpsi }}</option>@endforeach
                         </select>
+                    @elseif ($k['tipe'] === 'bulan')
+                        <div class="input-group input-group-sm filter-bulan">
+                            <span class="input-group-text"><i class="bi bi-calendar3" aria-hidden="true"></i><span class="ms-1">{{ $k['label'] }}</span></span>
+                            <input type="month" name="{{ $k['nama'] }}" class="form-control" value="{{ $k['nilai'] }}" data-kirim-tanggal aria-label="{{ $k['label'] }}">
+                        </div>
                     @else
                         @include('partials.filter-tanggal', ['tanggalLabel' => $k['label'], 'tanggalNama' => $k['nama'] === 'tanggal' ? null : $k['nama'], 'tanggalForm' => $id])
                     @endif

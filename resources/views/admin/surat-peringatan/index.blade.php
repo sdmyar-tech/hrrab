@@ -4,8 +4,8 @@
 
 @section('content')
 @php
-    $adaCari = request()->filled('q');
-    $resetBulan = route('admin.surat-peringatan.index', ['bulan' => $bulan->format('Y-m')]);
+    $adaCari = $filter->adaFilter();
+    $resetBulan = $filter->urlReset();
 @endphp
 <main class="dashboard-content">
     <div class="container-fluid">
@@ -20,13 +20,8 @@
         </x-page-header>
 
         <x-card :padding="false" aria-label="Daftar surat peringatan">
-            <x-filter-bar :action="route('admin.surat-peringatan.index')"
-                search="Cari pegawai, contoh: Siti" search-label="Cari surat peringatan menurut nama pegawai"
-                :count="$daftar->count()" :unit="'SP pada ' . $bulan->translatedFormat('F Y')" :filtered="$adaCari" :reset="$resetBulan">
-                <div class="input-group input-group-sm sp-bulan">
-                    <span class="input-group-text"><i class="bi bi-calendar3" aria-hidden="true"></i><span class="ms-1">Bulan</span></span>
-                    <input type="month" name="bulan" class="form-control" value="{{ $bulan->format('Y-m') }}" data-kirim-tanggal aria-label="Bulan">
-                </div>
+            <x-filter-bar :filter="$filter" :per-halaman="false"
+                :count="$daftar->count()" :unit="'SP pada ' . $bulan->translatedFormat('F Y')">
                 <x-slot:summary>
                     <span class="d-inline-flex flex-wrap gap-1" aria-label="Jumlah per tingkat">
                         @foreach ([1, 2, 3] as $t)

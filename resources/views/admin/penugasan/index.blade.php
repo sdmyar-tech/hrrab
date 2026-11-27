@@ -4,7 +4,8 @@
 
 @section('content')
 @php
-    $adaFilter = request()->hasAny(['q', 'jenis', 'status', 'tanggal_dari', 'tanggal_sampai', 'selesai_dari', 'selesai_sampai']);
+    $adaFilter = $filter->adaFilter();
+    $reset = $filter->urlReset();
     $isAdmin = auth()->user()->can('sistem.override');
 @endphp
 <main class="dashboard-content">
@@ -36,24 +37,7 @@
         </section>
 
         <x-card :padding="false" aria-label="Daftar mutasi dan rangkap tugas">
-            <x-filter-bar :action="route('admin.penugasan.index')" id="filterPenugasanForm"
-                search="Cari pegawai atau bagian, contoh: Siti atau SMK" search-label="Cari mutasi/rangkap menurut nama pegawai, NIP, atau bagian"
-                :count="$penugasans->total()" unit="data" :filtered="$adaFilter" :reset="route('admin.penugasan.index')">
-                <select name="jenis" class="form-select form-select-sm" aria-label="Saring jenis" onchange="this.form.submit()">
-                    <option value="">Semua jenis</option>
-                    <option value="mutasi" @selected(request('jenis') === 'mutasi')>Mutasi</option>
-                    <option value="rangkap" @selected(request('jenis') === 'rangkap')>Rangkap</option>
-                </select>
-                <select name="status" class="form-select form-select-sm" aria-label="Saring status" onchange="this.form.submit()">
-                    <option value="">Semua status</option>
-                    <option value="berlaku" @selected(request('status') === 'berlaku')>Berlaku</option>
-                    <option value="terjadwal" @selected(request('status') === 'terjadwal')>Terjadwal</option>
-                    <option value="selesai" @selected(request('status') === 'selesai')>Selesai</option>
-                </select>
-                @include('partials.filter-tanggal', ['tanggalLabel' => 'Mulai'])
-                @include('partials.filter-tanggal', ['tanggalLabel' => 'Selesai', 'tanggalNama' => 'selesai'])
-                @include('partials.urut', ['urutForm' => 'filterPenugasanForm'])
-            </x-filter-bar>
+            <x-filter-bar :filter="$filter" :count="$penugasans->total()" unit="data" />
 
             <x-table caption="Daftar mutasi dan rangkap tugas" sticky striped scroll>
                 <x-slot:head>
@@ -116,7 +100,7 @@
                         {{ $adaFilter ? 'Coba kata kunci lain atau reset filter.' : 'Catat perpindahan bagian atau rangkap tugas pegawai di sini.' }}
                         <x-slot:action>
                             @if ($adaFilter)
-                                <x-button :href="route('admin.penugasan.index')" variant="secondary" icon="bi-x-circle">Reset filter</x-button>
+                                <x-button :href="$reset" variant="secondary" icon="bi-x-circle">Reset filter</x-button>
                             @else
                                 <x-button :href="route('admin.penugasan.tambah')" icon="bi-plus-lg">Tambah Mutasi / Rangkap</x-button>
                             @endif

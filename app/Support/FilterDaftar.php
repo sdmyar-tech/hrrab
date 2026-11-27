@@ -85,6 +85,24 @@ final class FilterDaftar
         return $this;
     }
 
+    /** Pilih satu bulan (parameter `bulan`=YYYY-MM, bawaan bulan ini) pada kolom tanggal. Bukan filter "aktif": selalu ada nilainya. */
+    public function bulan(string $kolom, string $label = 'Bulan', string $nama = 'bulan'): self
+    {
+        $this->kontrol[] = ['tipe' => 'bulan', 'nama' => $nama, 'label' => $label, 'kolom' => $kolom];
+
+        return $this;
+    }
+
+    /** Bulan yang dipilih (awal bulan); tidak sah/kosong → bulan ini. */
+    public function bulanDipilih(string $nama = 'bulan'): \Carbon\Carbon
+    {
+        $nilai = $this->request->query($nama);
+
+        return is_string($nilai) && preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', $nilai)
+            ? \Carbon\Carbon::createFromFormat('Y-m-d', $nilai . '-01')->startOfDay()
+            : now()->startOfMonth();
+    }
+
     /** Parameter URL lain yang harus ikut terbawa (hidden) dan tidak hilang saat Reset. */
     public function pertahankan(array $nama): self
     {
@@ -112,6 +130,9 @@ final class FilterDaftar
                     continue;
                 }
                 $k['terapkan'] instanceof Closure ? ($k['terapkan'])($query, $nilai) : $query->where($k['kolom'], $nilai);
+            } elseif ($k['tipe'] === 'bulan') {
+                $awal = $this->bulanDipilih($k['nama']);
+                $query->whereBetween($k['kolom'], [$awal->toDateString(), $awal->copy()->endOfMonth()->toDateString()]);
             } else {
                 FilterTanggal::terapkanNama($query, $k['kolom'], $this->request, $k['nama']);
             }
@@ -139,6 +160,9 @@ final class FilterDaftar
             return true;
         }
         foreach ($this->kontrol as $k) {
+            if ($k['tipe'] === 'bulan') {
+                continue; // bulan selalu terpilih (bawaan bulan ini): bukan penyaring tambahan
+            }
             if ($k['tipe'] === 'pilihan' ? $this->nilaiPilihan($k) !== null : $this->tanggalAktif($k['nama'])) {
                 return true;
             }
@@ -161,6 +185,8 @@ final class FilterDaftar
         $kontrol = array_map(function (array $k) {
             if ($k['tipe'] === 'pilihan') {
                 $k['nilai'] = (string) ($this->nilaiPilihan($k) ?? '');
+            } elseif ($k['tipe'] === 'bulan') {
+                $k['nilai'] = $this->bulanDipilih($k['nama'])->format('Y-m');
             }
             unset($k['terapkan']);
 
