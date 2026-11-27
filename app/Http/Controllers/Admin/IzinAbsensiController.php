@@ -7,6 +7,7 @@ use App\Models\DataPegawai;
 use App\Models\IzinAbsensi;
 use App\Support\Absensi\TanggalAbsensi;
 use App\Support\ExcelExporter;
+use App\Support\FilterDaftar;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -27,25 +28,42 @@ class IzinAbsensiController extends Controller
         // Dibuka dari halaman Harian: tanggal izin otomatis = tanggal yang sedang dilihat.
         $tanggalAwal = TanggalAbsensi::tanggal($request->query('tanggal'))?->toDateString() ?? now()->toDateString();
 
+        $bulanan = fn () => IzinAbsensi::with(['dataPegawai', 'pembuat'])
+            ->whereBetween('tanggal', [$bulan->toDateString(), $bulan->copy()->endOfMonth()->toDateString()])
+            ->orderByDesc('tanggal')->orderByDesc('id');
+        $filter = $this->filter($request);
+
         return view('admin.absensi.izin', [
             'layout' => $request->user()->panelLayout(),
             'bulan' => $bulan,
             'tanggalAwal' => $tanggalAwal,
-            'izins' => IzinAbsensi::with(['dataPegawai', 'pembuat'])
-                ->whereBetween('tanggal', [$bulan->toDateString(), $bulan->copy()->endOfMonth()->toDateString()])
-                ->orderByDesc('tanggal')->orderByDesc('id')->get(),
+            'filter' => $filter,
+            'izins' => $filter->terapkan($bulanan())->get(),
+            'izinBulan' => $bulanan()->get(), // kartu ringkasan = seluruh bulan, tidak ikut saringan
             'pegawais' => DataPegawai::where('ikut_absensi', true)->orderBy('nama_lengkap')->get(['id', 'nama_lengkap', 'nip']),
             'unitOpsi' => DB::table('kepegawaians')->join('data_pegawais', 'data_pegawais.id', '=', 'kepegawaians.data_pegawai_id')
                 ->where('data_pegawais.ikut_absensi', true)->whereNotNull('unit_kerja')->distinct()->orderBy('unit_kerja')->pluck('unit_kerja'),
         ]);
     }
 
+    /** Definisi filter halaman ini (daftar & ekspor); bulan dipilih lewat navigasi bulan di atas daftar. */
+    private function filter(Request $request): FilterDaftar
+    {
+        return FilterDaftar::untuk($request)
+            ->cari(['alasan', 'unit_kerja', 'dataPegawai.nama_lengkap', 'dataPegawai.nip'], 'Cari pegawai, bagian, atau alasan, contoh: hujan', 'Cari izin menurut pegawai, bagian, atau alasan')
+            ->pilihan('jenis', 'Jenis', IzinAbsensi::JENIS)
+            // Izin untuk satu bagian, atau izin satu pegawai yang berada di bagian itu.
+            ->bagian(fn ($q, $v) => $q->where(fn ($w) => $w->where('unit_kerja', $v)
+                ->orWhereHas('dataPegawai.kepegawaian', fn ($k) => $k->where('unit_kerja', $v))))
+            ->pertahankan(['bulan']);
+    }
+
     /** Ekspor izin telat / pulang cepat pada bulan yang dilihat. */
     public function export(Request $request): BinaryFileResponse
     {
         $bulan = TanggalAbsensi::bulan($request->query('bulan')) ?? now()->startOfMonth();
-        $rows = IzinAbsensi::with(['dataPegawai', 'pembuat'])
-            ->whereBetween('tanggal', [$bulan->toDateString(), $bulan->copy()->endOfMonth()->toDateString()])
+        $rows = $this->filter($request)->terapkan(IzinAbsensi::with(['dataPegawai', 'pembuat'])
+            ->whereBetween('tanggal', [$bulan->toDateString(), $bulan->copy()->endOfMonth()->toDateString()]))
             ->orderBy('tanggal')->orderBy('id')->get()
             ->map(fn (IzinAbsensi $z) => [
                 $z->tanggal->format('d-m-Y'),

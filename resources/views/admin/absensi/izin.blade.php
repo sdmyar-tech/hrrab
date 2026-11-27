@@ -4,7 +4,8 @@
 @php
     $ik = \App\Support\Absensi\TampilanAbsensi::IKON;
     $alasanCepat = ['Hujan deras', 'Banjir / jalan tergenang', 'Gangguan listrik', 'Acara yayasan', 'Rapat di luar'];
-    $jumlahJenis = ['telat' => $izins->where('jenis', \App\Models\IzinAbsensi::JENIS_TELAT)->count(), 'pulang_cepat' => $izins->where('jenis', \App\Models\IzinAbsensi::JENIS_PULANG_CEPAT)->count()];
+    $jumlahJenis = ['telat' => $izinBulan->where('jenis', \App\Models\IzinAbsensi::JENIS_TELAT)->count(), 'pulang_cepat' => $izinBulan->where('jenis', \App\Models\IzinAbsensi::JENIS_PULANG_CEPAT)->count()];
+    $adaFilter = $filter->adaFilter();
     $hariIni = now()->startOfDay();
     $ikonJenis = ['telat' => 'bi-alarm', 'pulang_cepat' => 'bi-door-open'];
     $toneJenis = ['telat' => 'warning', 'pulang_cepat' => 'info'];
@@ -40,8 +41,8 @@
 
         <section class="row g-3 mb-4" aria-label="Ringkasan izin {{ $bulan->translatedFormat('F Y') }}">
             <div class="col-12 col-md-4">
-                <x-stat-card label="Total izin" :value="$izins->count()" :icon="$ik['izin']" tone="primary"
-                    :meta="$izins->pluck('tanggal')->map->toDateString()->unique()->count() . ' tanggal berbeda'" />
+                <x-stat-card label="Total izin" :value="$izinBulan->count()" :icon="$ik['izin']" tone="primary"
+                    :meta="$izinBulan->pluck('tanggal')->map->toDateString()->unique()->count() . ' tanggal berbeda'" />
             </div>
             <div class="col-6 col-md-4">
                 <x-stat-card label="Izin telat" :value="$jumlahJenis['telat']" icon="bi-alarm" tone="warning" meta="Boleh datang terlambat" />
@@ -52,17 +53,7 @@
         </section>
 
         <x-card :padding="false" aria-label="Daftar izin {{ $bulan->translatedFormat('F Y') }}">
-            <x-filter-bar search="Cari pegawai, bagian, atau alasan, contoh: hujan" search-label="Cari izin menurut pegawai, bagian, atau alasan" search-id="cariIzin">
-                <x-slot:chips>
-                    <x-chip active :count="$izins->count()" data-saring-jenis="">Semua jenis</x-chip>
-                    @foreach (\App\Models\IzinAbsensi::JENIS as $k => $label)
-                        <x-chip :count="$jumlahJenis[$k] ?? 0" :icon="$ikonJenis[$k]" data-saring-jenis="{{ $k }}">{{ $label }}</x-chip>
-                    @endforeach
-                </x-slot:chips>
-                <x-slot:summary>
-                    <p class="hr-filter-bar-jumlah" aria-live="polite"><strong data-jumlah-izin>{{ $izins->count() }}</strong> izin ditampilkan</p>
-                </x-slot:summary>
-            </x-filter-bar>
+            <x-filter-bar :filter="$filter" :per-halaman="false" :count="$izins->count()" unit="izin" />
 
             <x-table caption="Daftar izin telat dan pulang cepat" id="tabelIzin" sticky striped scroll>
                 <x-slot:head>
@@ -114,16 +105,18 @@
                         </td>
                     </tr>
                 @empty
-                    <x-table-empty :colspan="7" icon="bi-cloud-sun" title="Belum ada izin pada {{ $bulan->translatedFormat('F Y') }}">
-                        Beri izin telat atau pulang cepat bila ada kejadian seperti hujan deras atau acara yayasan.
-                        <x-slot:action><x-button icon="bi-plus-lg" data-bs-toggle="modal" data-bs-target="#modalIzin">Beri Izin</x-button></x-slot:action>
-                    </x-table-empty>
+                    @if ($adaFilter)
+                        <x-table-empty :colspan="7" icon="bi-search" title="Tidak ada izin yang cocok">
+                            Coba kata kunci atau jenis izin lain.
+                            <x-slot:action><x-button :href="$filter->urlReset()" variant="secondary" icon="bi-x-circle">Reset filter</x-button></x-slot:action>
+                        </x-table-empty>
+                    @else
+                        <x-table-empty :colspan="7" icon="bi-cloud-sun" title="Belum ada izin pada {{ $bulan->translatedFormat('F Y') }}">
+                            Beri izin telat atau pulang cepat bila ada kejadian seperti hujan deras atau acara yayasan.
+                            <x-slot:action><x-button icon="bi-plus-lg" data-bs-toggle="modal" data-bs-target="#modalIzin">Beri Izin</x-button></x-slot:action>
+                        </x-table-empty>
+                    @endif
                 @endforelse
-                @if ($izins->isNotEmpty())
-                    <x-table-empty :colspan="7" icon="bi-search" title="Tidak ada izin yang cocok" data-kosong-izin hidden>
-                        Coba kata kunci atau jenis izin lain.
-                    </x-table-empty>
-                @endif
             </x-table>
         </x-card>
     </div>
@@ -245,30 +238,7 @@
             if (url.searchParams.has('tanggal')) { url.searchParams.delete('tanggal'); history.replaceState(null, '', url); }
         @endif
 
-        // ---- Saring daftar di sisi klien: kata kunci + jenis ----
-        const tabel = document.getElementById('tabelIzin');
-        const cari = document.getElementById('cariIzin');
-        const chip = document.querySelectorAll('[data-saring-jenis]');
-        const jumlah = document.querySelector('[data-jumlah-izin]');
-        const kosong = document.querySelector('[data-kosong-izin]');
-        let jenis = '';
-        const saring = function () {
-            const kata = cari.value.trim().toLowerCase();
-            let tampil = 0;
-            tabel.querySelectorAll('tbody tr[data-jenis]').forEach(function (tr) {
-                const cocok = (!jenis || tr.dataset.jenis === jenis) && tr.dataset.cari.includes(kata);
-                tr.hidden = !cocok;
-                tampil += cocok ? 1 : 0;
-            });
-            jumlah.textContent = tampil;
-            if (kosong) kosong.hidden = tampil > 0;
-        };
-        chip.forEach((b) => b.addEventListener('click', function () {
-            jenis = b.dataset.saringJenis;
-            chip.forEach((x) => { x.classList.toggle('is-active', x === b); x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); });
-            saring();
-        }));
-        cari.addEventListener('input', saring);
+
     });
 </script>
 @endsection
