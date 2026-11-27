@@ -163,7 +163,14 @@ final class FilterDaftar
 
     public function paginasi($query)
     {
-        return $query->paginate($this->perHalaman())->withQueryString();
+        $hasil = $query->paginate($this->perHalaman());
+
+        // Halaman kosong karena baris terakhirnya baru dihapus (atau URL lama): tampilkan halaman terakhir yang ada.
+        if ($hasil->isEmpty() && $hasil->currentPage() > 1 && $hasil->lastPage() >= 1) {
+            $hasil = $query->paginate($this->perHalaman(), ['*'], 'page', $hasil->lastPage());
+        }
+
+        return $hasil->withQueryString();
     }
 
     public function perHalaman(): int
