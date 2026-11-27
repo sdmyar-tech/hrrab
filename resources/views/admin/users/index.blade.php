@@ -4,7 +4,8 @@
 
 @section('content')
 @php
-    $adaFilter = request()->hasAny(['q', 'role', 'bagian', 'unit', 'tanggal_dari', 'tanggal_sampai']);
+    $adaFilter = $filter->adaFilter();
+    $reset = $filter->urlReset();
     $param = request()->except(['role', 'page']);
     $kartu = [
         ['Total akun', $ringkas['semua'], 'bi-people', 'primary', route('admin.users.index', $param), ! request('role')],
@@ -31,35 +32,7 @@
         </section>
 
         <x-card :padding="false" aria-label="Daftar akun">
-            <x-filter-bar :action="route('admin.users.index')" id="filterUserForm"
-                search="Cari akun, contoh: Siti atau siti@gmail.com" search-label="Cari akun menurut nama, email, atau NIP"
-                :count="$users->total()" unit="akun" :filtered="$adaFilter" :reset="route('admin.users.index')">
-                <select name="role" class="form-select form-select-sm" aria-label="Saring role" onchange="this.form.submit()">
-                    <option value="">Semua role</option>
-                    @foreach ($roles as $role)
-                        <option value="{{ $role }}" @selected(request('role') == $role)>{{ App\Models\User::roleLabelFor($role) }}</option>
-                    @endforeach
-                    @foreach ($rolesKustom as $rk)
-                        <option value="kustom:{{ $rk->id }}" @selected(request('role') === 'kustom:' . $rk->id)>{{ $rk->nama }}</option>
-                    @endforeach
-                </select>
-                <select name="bagian" class="form-select form-select-sm" aria-label="Saring bagian" onchange="this.form.submit()">
-                    <option value="">Semua bagian</option>
-                    @foreach ($bagianOpsi as $b)
-                        <option value="{{ $b }}" @selected(request('bagian') === $b)>{{ $b }}</option>
-                    @endforeach
-                </select>
-                @if ($unitOpsi)
-                    <select name="unit" class="form-select form-select-sm" aria-label="Saring unit" onchange="this.form.submit()">
-                        <option value="">Semua unit</option>
-                        @foreach ($unitOpsi as $u)
-                            <option value="{{ $u }}" @selected(request('unit') === $u)>{{ $u }}</option>
-                        @endforeach
-                    </select>
-                @endif
-                @include('partials.filter-tanggal', ['tanggalLabel' => 'Dibuat'])
-                @include('partials.urut', ['urutForm' => 'filterUserForm'])
-            </x-filter-bar>
+            <x-filter-bar :filter="$filter" :count="$users->total()" unit="akun" />
 
             <x-table caption="Daftar akun" sticky striped scroll>
                 <x-slot:head>
@@ -140,7 +113,7 @@
                         {{ $adaFilter ? 'Coba kata kunci lain atau reset filter.' : 'Buat akun agar pegawai bisa masuk ke HRRAB.' }}
                         <x-slot:action>
                             @if ($adaFilter)
-                                <x-button :href="route('admin.users.index')" variant="secondary" icon="bi-x-circle">Reset filter</x-button>
+                                <x-button :href="$reset" variant="secondary" icon="bi-x-circle">Reset filter</x-button>
                             @else
                                 <x-button :href="route('admin.users.create')" icon="bi-plus-lg">Tambah Akun</x-button>
                             @endif

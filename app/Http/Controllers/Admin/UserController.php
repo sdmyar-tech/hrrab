@@ -9,7 +9,7 @@ use App\Models\Role;
 use App\Models\UnitOrganisasi;
 use App\Models\User;
 use App\Support\ExcelExporter;
-use App\Support\FilterTanggal;
+use App\Support\FilterDaftar;
 use App\Support\PenugasanService;
 use App\Support\Urutan;
 use Illuminate\Http\RedirectResponse;
@@ -32,20 +32,19 @@ class UserController extends Controller
 
     public function index(Request $request): View
     {
-        $query = $this->filteredQuery($request);
+        $filter = $this->filter($request);
+        $query = $filter->terapkan($this->dasar());
         $urut = Urutan::terapkan($query, [
             ...Urutan::tanggal('dibuat', 'Dibuat', 'users.created_at'),
             ...Urutan::abjad('nama', 'Nama', 'users.name'),
             ...Urutan::abjad('email', 'Email', 'users.email'),
             ...Urutan::tanggal('diperbarui', 'Diperbarui', 'users.updated_at'),
         ]);
+        $filter->urut($urut);
 
         return view('admin.users.index', [
-            'users' => $query->paginate(15)->withQueryString(),
-            'roles' => $this->roles(),
-            'rolesKustom' => Role::kustom(),
-            'bagianOpsi' => config('kepegawaian.unit_kerja'),
-            'unitOpsi' => UnitOrganisasi::daftar(),
+            'users' => $filter->paginasi($query),
+            'filter' => $filter,
             // Kartu angka di atas daftar (baca-saja).
             'ringkas' => [
                 'semua' => User::count(),
@@ -76,40 +75,45 @@ class UserController extends Controller
         ], $rows, 'Akun Pengguna');
     }
 
+    /** Definisi filter halaman ini (dipakai daftar & ekspor). */
+    private function filter(Request $request): FilterDaftar
+    {
+        // "kustom:<id>" = role kustom; role bawaan = akun yang tidak memakai role kustom.
+        $opsiRole = [];
+        foreach ($this->roles() as $r) {
+            $opsiRole[$r] = User::roleLabelFor($r);
+        }
+        foreach (Role::kustom() as $rk) {
+            $opsiRole['kustom:' . $rk->id] = $rk->nama;
+        }
+        $opsiUnit = UnitOrganisasi::daftar();
+
+        $filter = FilterDaftar::untuk($request)
+            ->cari(['name', 'email', 'nip'], 'Cari akun, contoh: Siti atau siti@gmail.com', 'Cari akun menurut nama, email, atau NIP')
+            ->pilihan('role', 'Role', $opsiRole, fn ($q, $v) => str_starts_with($v, 'kustom:')
+                ? $q->where('role_id', (int) substr($v, 7))
+                : $q->where('role', $v)->whereNull('role_id'))
+            // Bagian: bagian kepegawaian, penugasan aktif (termasuk rangkap), atau bagian yang dipimpin GM tanpa data pegawai.
+            ->bagian(fn ($q, $v) => $q->where(fn ($w) => $w
+                ->whereHas('dataPegawai.kepegawaian', fn ($k) => $k->where('unit_kerja', $v))
+                ->orWhereHas('dataPegawai.penugasanAktif', fn ($k) => $k->where('unit_kerja', $v))
+                ->orWhereJsonContains('kepala_unit_gm', $v)));
+        if ($opsiUnit) {
+            $filter->pilihan('unit', 'Unit', array_combine($opsiUnit, $opsiUnit), fn ($q, $v) => $q->whereHas('dataPegawai.kepegawaian', fn ($k) => $k->where('unit_organisasi', $v)));
+        }
+
+        return $filter->rentangTanggal('users.created_at', 'Dibuat');
+    }
+
+    /** Query dasar: semua akun, belum disaring. */
+    private function dasar()
+    {
+        return User::with(['dataPegawai.penugasanAktif', 'dataPegawai.kepegawaian', 'dataPelamar']);
+    }
+
     private function filteredQuery(Request $request)
     {
-        $query = User::with(['dataPegawai.penugasanAktif', 'dataPegawai.kepegawaian', 'dataPelamar']);
-
-        if ($search = $request->query('q')) {
-            $query->where(function ($q) use ($search) {
-                $q->where('name', 'like', "%{$search}%")
-                    ->orWhere('email', 'like', "%{$search}%")
-                    ->orWhere('nip', 'like', "%{$search}%");
-            });
-        }
-
-        // "kustom:<id>" = role kustom; role bawaan = akun yang tidak memakai role kustom.
-        if ($role = $request->query('role')) {
-            str_starts_with($role, 'kustom:')
-                ? $query->where('role_id', (int) substr($role, 7))
-                : $query->where('role', $role)->whereNull('role_id');
-        }
-
-        // Bagian: bagian kepegawaian, penugasan aktif (termasuk rangkap), atau bagian yang dipimpin GM tanpa data pegawai.
-        if ($bagian = $request->query('bagian')) {
-            $query->where(fn ($w) => $w
-                ->whereHas('dataPegawai.kepegawaian', fn ($q) => $q->where('unit_kerja', $bagian))
-                ->orWhereHas('dataPegawai.penugasanAktif', fn ($q) => $q->where('unit_kerja', $bagian))
-                ->orWhereJsonContains('kepala_unit_gm', $bagian));
-        }
-        if ($unit = $request->query('unit')) {
-            $query->whereHas('dataPegawai.kepegawaian', fn ($q) => $q->where('unit_organisasi', $unit));
-        }
-
-        // Rentang tanggal akun dibuat.
-        FilterTanggal::terapkan($query, 'users.created_at', $request);
-
-        return $query;
+        return $this->filter($request)->terapkan($this->dasar());
     }
 
     public function create(): View
