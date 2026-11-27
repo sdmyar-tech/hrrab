@@ -114,7 +114,9 @@ class Pengumuman extends Model
 
     public function kategoriInfo(): array
     {
-        return self::KATEGORI[$this->kategori] ?? self::KATEGORI['info'];
+        $semua = KategoriPengumuman::semua();
+
+        return $semua[$this->kategori] ?? $semua[KategoriPengumuman::BAWAAN] ?? self::KATEGORI['info'];
     }
 
     public function isRutin(): bool

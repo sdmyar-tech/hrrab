@@ -31,7 +31,7 @@
                         <fieldset class="hr-field">
                             <legend class="form-label required">Kategori</legend>
                             <div class="d-flex flex-wrap gap-2">
-                                @foreach (\App\Models\Pengumuman::KATEGORI as $key => $k)
+                                @foreach (\App\Models\KategoriPengumuman::aktifSaja() + (isset(\App\Models\KategoriPengumuman::semua()[old('kategori', $pengumuman->kategori)]) ? [old('kategori', $pengumuman->kategori) => \App\Models\KategoriPengumuman::semua()[old('kategori', $pengumuman->kategori)]] : []) as $key => $k)
                                     <input type="radio" class="btn-check" name="kategori" id="kat-{{ $key }}" value="{{ $key }}" @checked(old('kategori', $pengumuman->kategori) === $key) required>
                                     <label class="hr-chip" for="kat-{{ $key }}"><i class="bi {{ $k['ikon'] }}" aria-hidden="true"></i>{{ $k['label'] }}</label>
                                 @endforeach

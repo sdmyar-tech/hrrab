@@ -29,7 +29,7 @@
         <div class="lamaran-filter">
             <div class="pub-chips mb-0" role="group" aria-label="Saring menurut kategori">
                 <x-chip :href="route('pengumuman.index', $param(['kategori' => null]))" :active="! $kategori" icon="bi-grid">Semua</x-chip>
-                @foreach (\App\Models\Pengumuman::KATEGORI as $key => $k)
+                @foreach (\App\Models\KategoriPengumuman::aktifSaja() + ($kategori ? [$kategori => \App\Models\KategoriPengumuman::semua()[$kategori]] : []) as $key => $k)
                     <x-chip :href="route('pengumuman.index', $param(['kategori' => $key]))" :active="$kategori === $key" :icon="$k['ikon']">{{ $k['label'] }}</x-chip>
                 @endforeach
                 <x-chip :href="route('pengumuman.index', $param(['arsip' => $arsip ? null : 1]))" :active="(bool) $arsip" :icon="$arsip ? 'bi-arrow-left' : 'bi-archive'">{{ $arsip ? 'Yang berlaku' : 'Arsip' }}</x-chip>

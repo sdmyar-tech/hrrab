@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\KategoriPengumuman;
 use App\Models\Pengumuman;
 use App\Models\PengumumanPeserta;
 use App\Models\User;
@@ -26,7 +27,7 @@ class PengumumanController extends Controller
     public function index(Request $request): View
     {
         $user = $this->user();
-        $kategori = array_key_exists($request->query('kategori'), Pengumuman::KATEGORI) ? $request->query('kategori') : null;
+        $kategori = array_key_exists($request->query('kategori'), KategoriPengumuman::semua()) ? $request->query('kategori') : null;
         $arsip = $request->boolean('arsip');
 
         // Absen acara yang sedang berjalan: samakan status izin/sakit/dinas/cuti dari data cuti & absensi harian.
@@ -70,7 +71,7 @@ class PengumumanController extends Controller
     {
         $user = $this->user();
         abort_unless($user->can(Izin::PENGUMUMAN_MANAGE), 403);
-        $kategori = array_key_exists($request->query('kategori'), Pengumuman::KATEGORI) ? $request->query('kategori') : null;
+        $kategori = array_key_exists($request->query('kategori'), KategoriPengumuman::semua()) ? $request->query('kategori') : null;
 
         $rows = Pengumuman::with('pembuat')->withCount(['pembaca', 'peserta as peserta_total',
             'peserta as peserta_sudah' => fn ($q) => $q->whereIn('status', [PengumumanPeserta::STATUS_HADIR, PengumumanPeserta::STATUS_MANUAL])])->untuk($user)
@@ -167,7 +168,7 @@ class PengumumanController extends Controller
         $v = $request->validate([
             'judul' => ['required', 'string', 'max:150'],
             'isi' => ['required', 'string', 'max:3000'],
-            'kategori' => ['required', Rule::in(array_keys(Pengumuman::KATEGORI))],
+            'kategori' => ['required', Rule::in(array_keys(KategoriPengumuman::semua()))],
             'jadwal' => ['required', Rule::in([Pengumuman::JADWAL_SEKALI, Pengumuman::JADWAL_HARIAN, Pengumuman::JADWAL_MINGGUAN])],
             // Admin boleh tanggal lampau (mis. mencatat/merapikan acara yang sudah lewat).
             'tanggal' => ['nullable', 'date', ...($user->can(Izin::OVERRIDE) ? [] : ['after_or_equal:today'])],

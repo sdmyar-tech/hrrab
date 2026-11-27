@@ -18,6 +18,7 @@ use App\Http\Controllers\Admin\LogAktivitasController as AdminLogAktivitasContro
 use App\Http\Controllers\Admin\LokasiKerjaController as AdminLokasiKerjaController;
 use App\Http\Controllers\Admin\LowonganController as AdminLowonganController;
 use App\Http\Controllers\Admin\PegawaiController as AdminPegawaiController;
+use App\Http\Controllers\Admin\KategoriPengumumanController;
 use App\Http\Controllers\Admin\PegawaiKeluarController;
 use App\Http\Controllers\Admin\RiwayatKontrakController;
 use App\Http\Controllers\Admin\PengajuanCutiController as AdminPengajuanCutiController;
@@ -255,6 +256,15 @@ Route::middleware(['auth', 'nocache'])->group(function () {
             Route::put('/{lokasiKerja}', [AdminLokasiKerjaController::class, 'update'])->name('update');
             Route::post('/{lokasiKerja}/aktif', [AdminLokasiKerjaController::class, 'aktif'])->name('aktif');
             Route::delete('/{lokasiKerja}', [AdminLokasiKerjaController::class, 'destroy'])->name('destroy');
+        });
+
+        Route::prefix('kategori-pengumuman')->name('kategori-pengumuman.')->middleware('can:sistem.master.manage')->group(function () {
+            Route::get('/', [KategoriPengumumanController::class, 'index'])->name('index');
+            Route::get('/export', [KategoriPengumumanController::class, 'export'])->name('export');
+            Route::post('/', [KategoriPengumumanController::class, 'store'])->name('store');
+            Route::put('/{kategoriPengumuman}', [KategoriPengumumanController::class, 'update'])->name('update');
+            Route::post('/{kategoriPengumuman}/aktif', [KategoriPengumumanController::class, 'aktif'])->name('aktif');
+            Route::delete('/{kategoriPengumuman}', [KategoriPengumumanController::class, 'destroy'])->name('destroy');
         });
 
         Route::middleware('can:penugasan.manage')->group(function () {
