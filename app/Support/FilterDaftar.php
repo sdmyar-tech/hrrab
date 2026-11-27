@@ -61,9 +61,9 @@ final class FilterDaftar
      *
      * @param  array<string, string>  $opsi  nilai => label
      */
-    public function pilihan(string $nama, string $label, array $opsi, ?Closure $terapkan = null, ?string $kolom = null): self
+    public function pilihan(string $nama, string $label, array $opsi, ?Closure $terapkan = null, ?string $kolom = null, ?string $bawaan = null): self
     {
-        $this->kontrol[] = ['tipe' => 'pilihan', 'nama' => $nama, 'label' => $label, 'opsi' => $opsi, 'terapkan' => $terapkan, 'kolom' => $kolom ?? $nama];
+        $this->kontrol[] = ['tipe' => 'pilihan', 'nama' => $nama, 'label' => $label, 'opsi' => $opsi, 'terapkan' => $terapkan, 'kolom' => $kolom ?? $nama, 'bawaan' => $bawaan];
 
         return $this;
     }
@@ -163,7 +163,8 @@ final class FilterDaftar
             if ($k['tipe'] === 'bulan') {
                 continue; // bulan selalu terpilih (bawaan bulan ini): bukan penyaring tambahan
             }
-            if ($k['tipe'] === 'pilihan' ? $this->nilaiPilihan($k) !== null : $this->tanggalAktif($k['nama'])) {
+            // Pilihan yang masih bernilai bawaan bukan "filter aktif".
+            if ($k['tipe'] === 'pilihan' ? $this->nilaiPilihan($k) !== ($k['bawaan'] ?? null) : $this->tanggalAktif($k['nama'])) {
                 return true;
             }
         }
@@ -212,11 +213,30 @@ final class FilterDaftar
         return $user instanceof User && $user->isKepalaBagian() ? array_values($user->unitsDipimpin()) : array_values(Unit::daftar());
     }
 
+    /** Nilai pilihan yang berlaku: dari URL bila sah, kalau tidak nilai bawaan (bila ada), kalau tidak null (= semua). */
     private function nilaiPilihan(array $k): ?string
     {
         $nilai = $this->request->query($k['nama']);
 
-        return is_string($nilai) && $nilai !== '' && array_key_exists($nilai, $k['opsi']) ? $nilai : null;
+        return is_string($nilai) && $nilai !== '' && array_key_exists($nilai, $k['opsi']) ? $nilai : ($k['bawaan'] ?? null);
+    }
+
+    /** Nilai pilihan (sudah divalidasi) untuk penyaringan koleksi di controller; null = tidak menyaring. */
+    public function nilai(string $nama): ?string
+    {
+        foreach ($this->kontrol as $k) {
+            if ($k['tipe'] === 'pilihan' && $k['nama'] === $nama) {
+                return $this->nilaiPilihan($k);
+            }
+        }
+
+        return null;
+    }
+
+    /** Kata cari yang diketik (kosong bila tidak ada). */
+    public function kata(): string
+    {
+        return $this->cari ? trim((string) $this->request->query($this->cari['nama'])) : '';
     }
 
     private function tanggalAktif(string $nama): bool

@@ -65,7 +65,7 @@
                 @foreach ($data['kontrol'] as $k)
                     @if ($k['tipe'] === 'pilihan')
                         <select name="{{ $k['nama'] }}" class="form-select form-select-sm" aria-label="Saring {{ mb_strtolower($k['label']) }}" data-kirim-otomatis>
-                            <option value="">Semua {{ mb_strtolower($k['label']) }}</option>
+                            @unless ($k['bawaan'] ?? null)<option value="">Semua {{ mb_strtolower($k['label']) }}</option>@endunless
                             @foreach ($k['opsi'] as $nilaiOpsi => $teksOpsi)<option value="{{ $nilaiOpsi }}" @selected($k['nilai'] === (string) $nilaiOpsi)>{{ $teksOpsi }}</option>@endforeach
                         </select>
                     @elseif ($k['tipe'] === 'bulan')

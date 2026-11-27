@@ -4,8 +4,8 @@
 
 @section('content')
 @php
-    $adaFilter = request()->filled('q') || request()->filled('unit_kerja') || request('status') === 'semua';
-    $paramFilter = request()->only(['q', 'unit_kerja', 'status']);
+    $adaFilter = $filter->adaFilter();
+    $paramFilter = request()->only(['q', 'bagian', 'status', 'per_page']);
     $ikonTab = ['semua' => 'bi-list-ul', 'belum' => 'bi-hourglass-split', 'sudah' => 'bi-check2-circle'];
 @endphp
 <main class="dashboard-content">
@@ -18,18 +18,7 @@
         </x-page-header>
 
         <x-card :padding="false" aria-label="Daftar riwayat kontrak pegawai">
-            <x-filter-bar :action="route('admin.riwayat-kontrak.index')" search="Cari nama atau NIP, contoh: Siti"
-                search-label="Cari pegawai menurut nama atau NIP" :count="$pegawais->total()" unit="pegawai" :filtered="$adaFilter"
-                :reset="route('admin.riwayat-kontrak.index', ['tab' => $tab])">
-                <select name="unit_kerja" class="form-select form-select-sm" aria-label="Saring bagian" onchange="this.form.submit()">
-                    <option value="">Semua bagian</option>
-                    @foreach ($unitOptions as $u)<option value="{{ $u }}" @selected(request('unit_kerja') === $u)>{{ $u }}</option>@endforeach
-                </select>
-                <select name="status" class="form-select form-select-sm" aria-label="Saring status pegawai" onchange="this.form.submit()">
-                    <option value="Aktif" @selected(request('status', 'Aktif') !== 'semua')>Pegawai aktif</option>
-                    <option value="semua" @selected(request('status') === 'semua')>Termasuk tidak aktif</option>
-                </select>
-                <x-slot:hidden><input type="hidden" name="tab" value="{{ $tab }}"></x-slot:hidden>
+            <x-filter-bar :filter="$filter" :count="$pegawais->total()" unit="pegawai">
                 <x-slot:chips>
                     @foreach (\App\Http\Controllers\Admin\RiwayatKontrakController::TAB as $kode => $label)
                         <x-chip :href="route('admin.riwayat-kontrak.index', ['tab' => $kode] + $paramFilter)" :active="$tab === $kode"

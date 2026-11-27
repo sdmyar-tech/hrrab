@@ -7,6 +7,7 @@ use App\Models\DataPegawai;
 use App\Models\KontrakPegawai;
 use App\Models\User;
 use App\Support\ExcelExporter;
+use App\Support\FilterDaftar;
 use App\Support\RiwayatKontrak;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -27,15 +28,17 @@ class RiwayatKontrakController extends Controller
     {
         $tab = array_key_exists($request->query('tab'), self::TAB) ? $request->query('tab') : 'semua';
 
+        $filter = $this->filter($request);
+
         return view('admin.riwayat-kontrak.index', [
-            'pegawais' => $this->daftar($request, $tab, true)->paginate(20)->withQueryString(),
+            'pegawais' => $filter->paginasi($this->daftar($request, $tab, true)),
+            'filter' => $filter,
             'tab' => $tab,
             'jumlahTab' => [
                 'semua' => $this->daftar($request, 'semua')->count(),
                 'belum' => $this->daftar($request, 'belum')->count(),
                 'sudah' => $this->daftar($request, 'sudah')->count(),
             ],
-            'unitOptions' => $this->lingkupUnit() ?? config('kepegawaian.unit_kerja'),
             'bolehUbah' => Auth::user()->can('pegawai.update'),
         ]);
     }
@@ -203,20 +206,32 @@ class RiwayatKontrakController extends Controller
     }
 
     /** Pegawai + riwayatnya, dibatasi bagian yang boleh dilihat (kepala bagian: bagian yang dipimpin). */
-    private function daftar(Request $request, string $tab, bool $hitung = false)
+    /** Definisi filter halaman ini: cari, status pegawai (bawaan Aktif), bagian. */
+    private function filter(Request $request): FilterDaftar
+    {
+        return FilterDaftar::untuk($request)
+            ->cari(['nama_lengkap', 'nip'], 'Cari nama atau NIP, contoh: Siti', 'Cari pegawai menurut nama atau NIP')
+            ->pilihan('status', 'Pegawai', ['Aktif' => 'Pegawai aktif', 'Tidak Aktif' => 'Tidak aktif', 'semua' => 'Semua pegawai'],
+                fn ($q, $v) => $v === 'semua' ? $q : $q->whereHas('kepegawaian', fn ($k) => $k->where('status_rekrutmen', $v)), null, 'Aktif')
+            ->bagian(fn ($q, $v) => $q->whereHas('kepegawaian', fn ($k) => $k->where('unit_kerja', $v)))
+            ->pertahankan(['tab']);
+    }
+
+    /** Pegawai dalam lingkup pengguna (+ tab riwayat), belum disaring. */
+    private function dasar(string $tab, bool $hitung = false)
     {
         $lingkup = $this->lingkupUnit();
-        $status = $request->query('status', 'Aktif');
-        $kata = trim((string) $request->query('q'));
 
         return DataPegawai::query()->with('kepegawaian')->when($hitung, fn ($q) => $q->withCount('kontrak'))
             ->when($lingkup !== null, fn ($q) => $q->whereHas('kepegawaian', fn ($k) => $k->whereIn('unit_kerja', $lingkup)))
-            ->when($status !== 'semua', fn ($q) => $q->whereHas('kepegawaian', fn ($k) => $k->where('status_rekrutmen', 'Aktif')))
-            ->when($request->filled('unit_kerja'), fn ($q) => $q->whereHas('kepegawaian', fn ($k) => $k->where('unit_kerja', $request->query('unit_kerja'))))
-            ->when($kata !== '', fn ($q) => $q->where(fn ($w) => $w->where('nama_lengkap', 'like', "%{$kata}%")->orWhere('nip', 'like', "%{$kata}%")))
             ->when($tab === 'belum', fn ($q) => $q->whereDoesntHave('kontrak'))
             ->when($tab === 'sudah', fn ($q) => $q->whereHas('kontrak'))
             ->orderBy('nama_lengkap');
+    }
+
+    private function daftar(Request $request, string $tab, bool $hitung = false)
+    {
+        return $this->filter($request)->terapkan($this->dasar($tab, $hitung));
     }
 
     private function lingkupUnit(): ?array
