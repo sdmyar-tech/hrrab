@@ -8,7 +8,7 @@ use App\Models\Lowongan;
 use App\Models\PengajuanFormasi;
 use App\Models\User;
 use App\Support\ExcelExporter;
-use App\Support\FilterTanggal;
+use App\Support\FilterDaftar;
 use App\Support\Notifikasi;
 use App\Support\RekrutmenAccess;
 use App\Support\Urutan;
@@ -28,17 +28,20 @@ class PengajuanFormasiController extends Controller
         /** @var User $user */
         $user = Auth::user();
 
-        $query = $this->filteredQuery($request, $user);
+        $filter = $this->filter($request);
+        $query = $filter->terapkan($this->dasar($user));
         $urut = Urutan::terapkan($query, [
             ...Urutan::tanggal('diajukan', 'Diajukan', 'pengajuan_formasis.created_at'),
             ...Urutan::tanggal('target', 'Target waktu', 'pengajuan_formasis.target_waktu'),
             ...Urutan::abjad('jabatan', 'Jabatan', 'pengajuan_formasis.jabatan'),
             ...Urutan::abjad('unit', 'Bagian', 'pengajuan_formasis.unit_kerja'),
         ]);
-        $pengajuanFormasis = $query->paginate(15)->withQueryString();
+        $filter->urut($urut);
+        $pengajuanFormasis = $filter->paginasi($query);
 
         return view('admin.pengajuan-formasi.index', [
             'pengajuanFormasis' => $pengajuanFormasis,
+            'filter' => $filter,
             'canReview' => RekrutmenAccess::canReview($user),
             'canSubmit' => RekrutmenAccess::bisaAjukanFormasi($user),
             ...$urut,
@@ -83,7 +86,19 @@ class PengajuanFormasiController extends Controller
         ], $rows, 'Pengajuan Formasi');
     }
 
-    private function filteredQuery(Request $request, User $user)
+    /** Definisi filter halaman ini (dipakai daftar & ekspor). */
+    private function filter(Request $request): FilterDaftar
+    {
+        return FilterDaftar::untuk($request)
+            ->cari(['jabatan', 'unit_kerja'], 'Cari formasi, contoh: Guru SMK', 'Cari pengajuan formasi menurut jabatan atau bagian')
+            ->pilihan('status', 'Status', ['pending' => 'Menunggu', 'approved' => 'Disetujui', 'rejected' => 'Ditolak', 'dibatalkan' => 'Dibatalkan'])
+            ->pilihan('jenis', 'Jenis', PengajuanFormasi::JENIS_LABEL, null, 'jenis_kebutuhan')
+            ->bagian('pengajuan_formasis.unit_kerja')
+            ->rentangTanggal('pengajuan_formasis.created_at', 'Diajukan');
+    }
+
+    /** Query dasar: hanya yang boleh dilihat pengguna, belum disaring. */
+    private function dasar(User $user)
     {
         $query = PengajuanFormasi::with(['diajukanOleh.dataPegawai.kepegawaian', 'direviewOleh', 'lowongan', 'gmPenyetuju', 'ownerPenyetuju']);
 
@@ -91,21 +106,12 @@ class PengajuanFormasiController extends Controller
             $query->where('diajukan_oleh', $user->id);
         }
 
-        if ($search = $request->query('q')) {
-            $query->where(function ($q) use ($search) {
-                $q->where('jabatan', 'like', "%{$search}%")
-                    ->orWhere('unit_kerja', 'like', "%{$search}%");
-            });
-        }
-
-        if ($request->filled('status')) {
-            $query->where('status', $request->string('status'));
-        }
-
-        // Rentang tanggal diajukan.
-        FilterTanggal::terapkan($query, 'pengajuan_formasis.created_at', $request);
-
         return $query;
+    }
+
+    private function filteredQuery(Request $request, User $user)
+    {
+        return $this->filter($request)->terapkan($this->dasar($user));
     }
 
     public function create(): View|RedirectResponse

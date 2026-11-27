@@ -4,9 +4,9 @@
 
 @section('content')
 @php
-    $adaFilter = request()->hasAny(['q', 'status', 'tanggal_dari', 'tanggal_sampai']);
+    $adaFilter = $filter->adaFilter();
     $isAdmin = auth()->user()->can('sistem.override');
-    $reset = route('admin.pengajuan-formasi.index');
+    $reset = $filter->urlReset();
 @endphp
 <main class="dashboard-content">
     <div class="container-fluid">
@@ -20,19 +20,7 @@
         </x-page-header>
 
         <x-card :padding="false" aria-label="Daftar pengajuan formasi">
-            <x-filter-bar :action="route('admin.pengajuan-formasi.index')" id="filterFormasiForm"
-                search="Cari formasi, contoh: Guru SMK" search-label="Cari pengajuan formasi menurut jabatan atau bagian"
-                :count="$pengajuanFormasis->total()" unit="pengajuan" :filtered="$adaFilter" :reset="$reset">
-                <select name="status" class="form-select form-select-sm" aria-label="Saring status" onchange="this.form.submit()">
-                    <option value="">Semua status</option>
-                    <option value="pending" @selected(request('status') == 'pending')>Menunggu</option>
-                    <option value="approved" @selected(request('status') == 'approved')>Disetujui</option>
-                    <option value="rejected" @selected(request('status') == 'rejected')>Ditolak</option>
-                    <option value="dibatalkan" @selected(request('status') == 'dibatalkan')>Dibatalkan</option>
-                </select>
-                @include('partials.filter-tanggal', ['tanggalLabel' => 'Diajukan'])
-                @include('partials.urut', ['urutForm' => 'filterFormasiForm'])
-            </x-filter-bar>
+            <x-filter-bar :filter="$filter" :count="$pengajuanFormasis->total()" unit="pengajuan" />
 
             <x-table caption="Daftar pengajuan formasi" sticky striped scroll>
                 <x-slot:head>
