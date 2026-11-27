@@ -4,10 +4,10 @@
 
 @section('content')
 @php
-    $disetujui = $pengajuanLemburs->where('status', \App\Models\PengajuanLembur::STATUS_APPROVED);
+    $disetujui = $pengajuanSemua->where('status', \App\Models\PengajuanLembur::STATUS_APPROVED);
     $jamBulanIni = $disetujui->filter(fn ($l) => $l->tanggal?->isSameMonth(now()))->sum('jumlah_jam');
     $jamTahunIni = $disetujui->filter(fn ($l) => $l->tanggal?->year === now()->year)->sum('jumlah_jam');
-    $menunggu = $pengajuanLemburs->filter(fn ($l) => $l->isPending())->count();
+    $menunggu = $pengajuanSemua->filter(fn ($l) => $l->isPending())->count();
     $jam = fn ($n) => rtrim(rtrim(number_format((float) $n, 2, ',', '.'), '0'), ',');
 @endphp
 <main class="dashboard-content">
@@ -97,10 +97,10 @@
         {{-- ============ Riwayat ============ --}}
         <section class="hr-section">
             <x-card title="Riwayat Pengajuan Lembur" icon="bi-clock-history" :padding="false">
-                @if ($urutOpsi)
-                    <x-slot:actions>@include('partials.urut')</x-slot:actions>
+                @if ($pengajuanSemua->isNotEmpty())
+                    <x-filter-bar :filter="$filter" :count="$pengajuanLemburs->total()" unit="pengajuan" />
                 @endif
-                <x-table caption="Riwayat pengajuan lembur">
+                <x-table caption="Riwayat pengajuan lembur" striped scroll>
                     <x-slot:head>
                         <tr><th>Tanggal</th><th>Uraian</th><th class="text-end">Waktu</th><th>Status</th><th>Catatan</th></tr>
                     </x-slot:head>
@@ -119,13 +119,19 @@
                             <td class="text-muted">{{ $item->catatan_admin ?? '–' }}</td>
                         </tr>
                     @empty
-                        <tr>
-                            <td colspan="5">
-                                <x-empty-state icon="bi-clock-history" title="Belum ada pengajuan lembur" compact>Ajukan lewat formulir di atas; statusnya akan tampil di sini.</x-empty-state>
-                            </td>
-                        </tr>
+                        @if ($filter->adaFilter())
+                            <x-table-empty :colspan="5" icon="bi-search" title="Tidak ada pengajuan yang cocok">
+                                Coba status atau tanggal lain.
+                                <x-slot:action><x-button :href="$filter->urlReset()" variant="secondary" icon="bi-x-circle">Reset filter</x-button></x-slot:action>
+                            </x-table-empty>
+                        @else
+                            <x-table-empty :colspan="5" icon="bi-clock-history" title="Belum ada pengajuan lembur">Ajukan lewat formulir di atas; statusnya akan tampil di sini.</x-table-empty>
+                        @endif
                     @endforelse
                 </x-table>
+                @if ($pengajuanLemburs instanceof \Illuminate\Contracts\Pagination\Paginator && $pengajuanLemburs->hasPages())
+                    <x-slot:footer><x-pagination :paginator="$pengajuanLemburs" /></x-slot:footer>
+                @endif
             </x-card>
         </section>
     </div>

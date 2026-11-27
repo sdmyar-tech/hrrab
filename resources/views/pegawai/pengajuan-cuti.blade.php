@@ -4,8 +4,8 @@
 
 @section('content')
 @php
-    $menunggu = $riwayat->filter(fn ($r) => $r->isPending())->count();
-    $hariDisetujui = $riwayat->filter(fn ($r) => $r->status === \App\Models\PengajuanCuti::STATUS_APPROVED && $r->tanggal_mulai->year === now()->year)->sum('lama_cuti');
+    $menunggu = $riwayatSemua->filter(fn ($r) => $r->isPending())->count();
+    $hariDisetujui = $riwayatSemua->filter(fn ($r) => $r->status === \App\Models\PengajuanCuti::STATUS_APPROVED && $r->tanggal_mulai->year === now()->year)->sum('lama_cuti');
 
 @endphp
 <main class="dashboard-content">
@@ -159,10 +159,10 @@
         {{-- ============ Riwayat ============ --}}
         <section class="hr-section">
             <x-card title="Riwayat Pengajuan Cuti" icon="bi-clock-history" :padding="false">
-                @if ($urutOpsi)
-                    <x-slot:actions>@include('partials.urut')</x-slot:actions>
+                @if ($riwayatSemua->isNotEmpty())
+                    <x-filter-bar :filter="$filter" :count="$riwayat->total()" unit="pengajuan" />
                 @endif
-                <x-table caption="Riwayat pengajuan cuti">
+                <x-table caption="Riwayat pengajuan cuti" striped scroll>
                     <x-slot:head>
                         <tr><th>Jenis</th><th>Tanggal</th><th>Pengganti</th><th>Status</th><th>Catatan</th></tr>
                     </x-slot:head>
@@ -187,13 +187,19 @@
                             <td class="text-muted">{{ $item->catatan_admin ?? '–' }}</td>
                         </tr>
                     @empty
-                        <tr>
-                            <td colspan="5">
-                                <x-empty-state icon="bi-calendar2-check" title="Belum ada pengajuan cuti" compact>Ajukan lewat formulir di atas; statusnya akan tampil di sini.</x-empty-state>
-                            </td>
-                        </tr>
+                        @if ($filter->adaFilter())
+                            <x-table-empty :colspan="5" icon="bi-search" title="Tidak ada pengajuan yang cocok">
+                                Coba status atau jenis lain.
+                                <x-slot:action><x-button :href="$filter->urlReset()" variant="secondary" icon="bi-x-circle">Reset filter</x-button></x-slot:action>
+                            </x-table-empty>
+                        @else
+                            <x-table-empty :colspan="5" icon="bi-calendar2-check" title="Belum ada pengajuan cuti">Ajukan lewat formulir di atas; statusnya akan tampil di sini.</x-table-empty>
+                        @endif
                     @endforelse
                 </x-table>
+                @if ($riwayat instanceof \Illuminate\Contracts\Pagination\Paginator && $riwayat->hasPages())
+                    <x-slot:footer><x-pagination :paginator="$riwayat" /></x-slot:footer>
+                @endif
             </x-card>
         </section>
     </div>

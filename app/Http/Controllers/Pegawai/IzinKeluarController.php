@@ -8,6 +8,7 @@ use App\Models\PengajuanCuti;
 use App\Models\PengajuanIzinKeluar;
 use App\Models\User;
 use App\Support\Kalender;
+use App\Support\FilterDaftar;
 use App\Support\Notifikasi;
 use App\Support\PengajuanWorkflow;
 use App\Support\RingkasanPengajuan;
@@ -38,26 +39,35 @@ class IzinKeluarController extends Controller
     /** Rentang terpanjang satu izin tidak masuk (hari kalender); lebih dari itu lewat cuti. */
     private const MAKS_RENTANG_HARIAN = 14;
 
-    public function index(): View
+    public function index(Request $request): View
     {
         /** @var User $user */
         $user = Auth::user();
         $pegawai = $user->dataPegawai;
 
         $urut = ['urutOpsi' => [], 'urutAktif' => null];
-        $riwayat = collect();
+        $filter = FilterDaftar::untuk($request)
+            ->pilihan('status', 'Status', ['pending' => 'Menunggu', 'approved' => 'Disetujui', 'rejected' => 'Ditolak'])
+            ->pilihan('jenis', 'Jenis', PengajuanIzinKeluar::JENIS)
+            ->rentangTanggal('tanggal', 'Tanggal');
+        $riwayat = collect();      // satu halaman (tersaring) untuk tabel
+        $riwayatSemua = collect(); // seluruh riwayat untuk kartu angka
         if ($pegawai) {
-            $query = $pegawai->pengajuanIzinKeluars();
+            $riwayatSemua = $pegawai->pengajuanIzinKeluars()->get();
+            $query = $filter->terapkan($pegawai->pengajuanIzinKeluars());
             $urut = Urutan::terapkan($query, [
                 ...Urutan::tanggal('tgl', 'Tanggal izin', 'pengajuan_izin_keluars.tanggal'),
                 ...Urutan::tanggal('diajukan', 'Diajukan', 'pengajuan_izin_keluars.created_at'),
             ]);
-            $riwayat = $query->get();
+            $filter->urut($urut);
+            $riwayat = $filter->paginasi($query);
         }
 
         return view('pegawai.izin-keluar', [
             ...$urut,
             'riwayat' => $riwayat,
+            'riwayatSemua' => $riwayatSemua,
+            'filter' => $filter,
             'keperluanOptions' => PengajuanIzinKeluar::KEPERLUAN,
             'maksHari' => self::MAKS_HARI_KE_DEPAN,
             'maksMundurSakit' => self::MAKS_HARI_MUNDUR_SAKIT,

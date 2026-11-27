@@ -8,6 +8,7 @@ use App\Models\PengajuanCuti;
 use App\Models\PengajuanIzinKeluar;
 use App\Models\PengajuanLembur;
 use App\Models\User;
+use App\Support\FilterDaftar;
 use App\Support\Notifikasi;
 use App\Support\PengajuanWorkflow;
 use App\Support\Urutan;
@@ -66,21 +67,27 @@ class PengajuanLemburController extends Controller
         return null;
     }
 
-    public function index(): View
+    public function index(Request $request): View
     {
         /** @var User $user */
         $user = Auth::user();
         $pegawai = $user->dataPegawai;
 
         $urut = ['urutOpsi' => [], 'urutAktif' => null];
-        $pengajuanLemburs = collect();
+        $filter = FilterDaftar::untuk($request)
+            ->pilihan('status', 'Status', ['pending' => 'Menunggu', 'approved' => 'Disetujui', 'rejected' => 'Ditolak'])
+            ->rentangTanggal('tanggal', 'Tanggal');
+        $pengajuanLemburs = collect();      // satu halaman (tersaring) untuk tabel
+        $pengajuanSemua = collect();        // seluruh riwayat untuk kartu angka
         if ($pegawai) {
-            $query = $pegawai->pengajuanLemburs();
+            $pengajuanSemua = $pegawai->pengajuanLemburs()->get();
+            $query = $filter->terapkan($pegawai->pengajuanLemburs());
             $urut = Urutan::terapkan($query, [
                 ...Urutan::tanggal('tgl', 'Tanggal lembur', 'pengajuan_lemburs.tanggal'),
                 ...Urutan::tanggal('diajukan', 'Diajukan', 'pengajuan_lemburs.created_at'),
             ]);
-            $pengajuanLemburs = $query->get();
+            $filter->urut($urut);
+            $pengajuanLemburs = $filter->paginasi($query);
         }
 
         $unitOptions = $user->unitsLembur();
@@ -93,7 +100,7 @@ class PengajuanLemburController extends Controller
             $jadwalHari[$d] = $pegawai?->jadwalKerja?->jamPada(Carbon::now()->startOfWeek()->addDays($d - 1));
         }
 
-        return view('pegawai.pengajuan-lembur', compact('pengajuanLemburs', 'unitOptions', 'alurPerUnit', 'jadwalHari') + $urut + [
+        return view('pegawai.pengajuan-lembur', compact('pengajuanLemburs', 'pengajuanSemua', 'filter', 'unitOptions', 'alurPerUnit', 'jadwalHari') + $urut + [
             'maksMundur' => self::MAKS_HARI_MUNDUR,
             'maksKeDepan' => self::MAKS_HARI_KE_DEPAN,
         ]);

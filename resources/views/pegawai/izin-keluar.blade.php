@@ -4,9 +4,9 @@
 
 @section('content')
 @php
-    $menunggu = $riwayat->filter(fn ($r) => $r->isPending())->count();
-    $tiketAktif = $riwayat->filter(fn ($r) => $r->punyaTiket() && $r->statusTiket() !== 'lewat');
-    $bulanIni = $riwayat->filter(fn ($r) => $r->tanggal->isSameMonth(now()))->count();
+    $menunggu = $riwayatSemua->filter(fn ($r) => $r->isPending())->count();
+    $tiketAktif = $riwayatSemua->filter(fn ($r) => $r->punyaTiket() && $r->statusTiket() !== 'lewat');
+    $bulanIni = $riwayatSemua->filter(fn ($r) => $r->tanggal->isSameMonth(now()))->count();
 @endphp
 <main class="dashboard-content">
     <div class="container-fluid">
@@ -130,10 +130,10 @@
         {{-- ============ Riwayat ============ --}}
         <section class="hr-section">
             <x-card title="Riwayat Izin" icon="bi-clock-history" :padding="false">
-                @if ($urutOpsi)
-                    <x-slot:actions>@include('partials.urut')</x-slot:actions>
+                @if ($riwayatSemua->isNotEmpty())
+                    <x-filter-bar :filter="$filter" :count="$riwayat->total()" unit="izin" />
                 @endif
-                <x-table caption="Riwayat izin">
+                <x-table caption="Riwayat izin" striped scroll>
                     <x-slot:head>
                         <tr><th>Tanggal</th><th>Waktu</th><th>Keperluan</th><th>Status</th><th class="text-end">Tiket</th></tr>
                     </x-slot:head>
@@ -168,13 +168,19 @@
                             </td>
                         </tr>
                     @empty
-                        <tr>
-                            <td colspan="5">
-                                <x-empty-state icon="bi-door-open" title="Belum ada izin" compact>Ajukan lewat formulir di atas; status dan tiket (izin keluar) muncul di sini.</x-empty-state>
-                            </td>
-                        </tr>
+                        @if ($filter->adaFilter())
+                            <x-table-empty :colspan="5" icon="bi-search" title="Tidak ada izin yang cocok">
+                                Coba status, jenis, atau tanggal lain.
+                                <x-slot:action><x-button :href="$filter->urlReset()" variant="secondary" icon="bi-x-circle">Reset filter</x-button></x-slot:action>
+                            </x-table-empty>
+                        @else
+                            <x-table-empty :colspan="5" icon="bi-door-open" title="Belum ada izin">Ajukan lewat formulir di atas; status dan tiket (izin keluar) muncul di sini.</x-table-empty>
+                        @endif
                     @endforelse
                 </x-table>
+                @if ($riwayat instanceof \Illuminate\Contracts\Pagination\Paginator && $riwayat->hasPages())
+                    <x-slot:footer><x-pagination :paginator="$riwayat" /></x-slot:footer>
+                @endif
             </x-card>
         </section>
     </div>

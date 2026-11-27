@@ -7,6 +7,7 @@ use App\Models\PengajuanCuti;
 use App\Models\PengajuanIzinKeluar;
 use App\Models\User;
 use App\Support\Kalender;
+use App\Support\FilterDaftar;
 use App\Support\Notifikasi;
 use App\Support\PengajuanWorkflow;
 use App\Support\Urutan;
@@ -20,7 +21,7 @@ class PengajuanCutiController extends Controller
 {
     private const MIN_HARI_SEBELUM_CUTI = 7;
 
-    public function index(): View
+    public function index(Request $request): View
     {
         /** @var User $user */
         $user = Auth::user();
@@ -33,14 +34,21 @@ class PengajuanCutiController extends Controller
         $sisaCuti = PengajuanCuti::sisaCutiTahunan($pegawai);
 
         $urut = ['urutOpsi' => [], 'urutAktif' => null];
-        $riwayat = collect();
+        $filter = FilterDaftar::untuk($request)
+            ->pilihan('status', 'Status', ['pending' => 'Menunggu', 'approved' => 'Disetujui', 'rejected' => 'Ditolak'])
+            ->pilihan('jenis', 'Jenis', ['tahunan' => 'Cuti Tahunan', 'besar' => 'Cuti Besar'], null, 'jenis_cuti')
+            ->rentangTanggal('tanggal_mulai', 'Tgl mulai');
+        $riwayat = collect();      // satu halaman (tersaring) untuk tabel
+        $riwayatSemua = collect(); // seluruh riwayat untuk kartu angka
         if ($pegawai) {
-            $query = $pegawai->pengajuanCutis();
+            $riwayatSemua = $pegawai->pengajuanCutis()->get();
+            $query = $filter->terapkan($pegawai->pengajuanCutis());
             $urut = Urutan::terapkan($query, [
                 ...Urutan::tanggal('tgl', 'Tanggal cuti', 'pengajuan_cutis.tanggal_mulai'),
                 ...Urutan::tanggal('diajukan', 'Diajukan', 'pengajuan_cutis.created_at'),
             ]);
-            $riwayat = $query->get();
+            $filter->urut($urut);
+            $riwayat = $filter->paginasi($query);
         }
 
         return view('pegawai.pengajuan-cuti', [
@@ -55,6 +63,8 @@ class PengajuanCutiController extends Controller
             'maxPengajuanTahunan' => PengajuanCuti::MAX_PENGAJUAN_PER_TAHUN,
             'kategoriBesarOptions' => PengajuanCuti::KATEGORI_BESAR_OPTIONS,
             'riwayat' => $riwayat,
+            'riwayatSemua' => $riwayatSemua,
+            'filter' => $filter,
             'alur' => PengajuanWorkflow::tahapTampil(PengajuanWorkflow::rute($user, $user->unitKerja())),
         ]);
     }
