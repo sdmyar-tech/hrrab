@@ -763,7 +763,7 @@ class LamaranController extends Controller
         $validated = $request->validate([
             'nip' => ['required', 'string', 'max:50', Rule::unique('data_pegawais', 'nip')->ignore($mantan?->id)],
             'tanggal_masuk' => ['required', 'date'],
-            'status_kerja' => ['required', 'in:Tetap,Kontrak,Magang,Harian Lepas,Probation'],
+            'status_kerja' => ['required', 'in:' . implode(',', \App\Models\Kepegawaian::STATUS_KERJA)],
             'masa_kontrak_bulan' => ['nullable', 'integer', 'in:3,6,9,12,15,18,21,24,27,30,33,36'],
         ], [
             'nip.unique' => 'NIP sudah digunakan pegawai lain.',
@@ -842,7 +842,7 @@ class LamaranController extends Controller
 
         $validated = $request->validate([
             'tanggal_masuk' => ['required', 'date'],
-            'status_kerja' => ['required', 'in:Tetap,Kontrak,Magang,Harian Lepas,Probation'],
+            'status_kerja' => ['required', 'in:' . implode(',', \App\Models\Kepegawaian::STATUS_KERJA)],
             'masa_kontrak_bulan' => ['nullable', 'integer', 'in:3,6,9,12,15,18,21,24,27,30,33,36'],
         ]);
 

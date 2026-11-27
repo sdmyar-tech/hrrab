@@ -220,7 +220,7 @@
                                 </div>
                             @endif
                             <div class="col-md-6">
-                                <x-select name="status_kerja" id="f-status-kerja" label="Status Kerja" :options="$opsi(['Tetap', 'Kontrak', 'Magang', 'Harian Lepas', 'Probation'])"
+                                <x-select name="status_kerja" id="f-status-kerja" label="Status Kerja" :options="$opsi(\App\Models\Kepegawaian::STATUS_KERJA)"
                                     :selected="$p->kepegawaian->status_kerja ?? ''" :required="$wajib('status_kerja')" field-class="mb-0" />
                             </div>
                             <div class="col-md-6">

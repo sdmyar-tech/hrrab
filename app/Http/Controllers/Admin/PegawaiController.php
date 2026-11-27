@@ -495,7 +495,7 @@ class PegawaiController extends Controller
             'unit_organisasi' => ['nullable', 'string', Rule::in(UnitOrganisasi::daftar())],
             'tanggal_masuk' => ['required', 'date'],
             'status_rekrutmen' => ['required', 'string', 'max:100'],
-            'status_kerja' => ['required', Rule::in(['Tetap', 'Kontrak', 'Magang', 'Harian Lepas', 'Probation'])],
+            'status_kerja' => ['required', Rule::in(\App\Models\Kepegawaian::STATUS_KERJA)],
             'tanggal_habis_kontrak' => ['nullable', 'date', 'after_or_equal:tanggal_masuk'],
             'tanggal_keluar' => ['nullable', 'date', 'after_or_equal:tanggal_masuk', 'before_or_equal:today'],
             'no_hp_kerabat' => ['required', 'string', 'max:20'],

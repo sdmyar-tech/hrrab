@@ -15,6 +15,9 @@ class Kepegawaian extends Model
 
     protected $table = 'kepegawaians';
 
+    /** Daftar status kerja yang sah (kolom status_kerja bertipe enum; menambah nilai butuh migrasi). Tetap dipakai logika kontrak. */
+    public const STATUS_KERJA = ['Tetap', 'Kontrak', 'Magang', 'Harian Lepas', 'Probation'];
+
     protected $fillable = [
         'data_pegawai_id',
         'jabatan',
