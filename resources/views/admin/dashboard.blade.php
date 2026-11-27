@@ -39,7 +39,7 @@
                         <label for="pilih-unit" class="visually-hidden">Tampilkan bagian</label>
                         <div class="input-group hr-input-group">
                             <span class="input-group-text"><i class="bi bi-funnel" aria-hidden="true"></i></span>
-                            <select name="unit" id="pilih-unit" class="form-select" onchange="this.form.submit()">
+                            <select name="unit" id="pilih-unit" class="form-select" data-kirim-otomatis>
                                 <option value="">Semua bagian ({{ count($pilihanUnit) }})</option>
                                 @foreach ($pilihanUnit as $u)
                                     <option value="{{ $u }}" @selected($unitDipilih === $u)>{{ $u }}</option>

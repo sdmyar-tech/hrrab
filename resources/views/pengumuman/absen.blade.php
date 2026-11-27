@@ -61,7 +61,7 @@
                         <span class="input-group-text"><i class="bi bi-search" aria-hidden="true"></i></span>
                         <input type="search" name="q" class="form-control form-control-sm" value="{{ request('q') }}" placeholder="Cari peserta, contoh: Siti atau SMK" aria-label="Cari peserta menurut nama, bagian, atau NIP">
                     </div>
-                    <select name="urut" class="form-select form-select-sm w-auto" onchange="this.form.submit()" aria-label="Urutkan">
+                    <select name="urut" class="form-select form-select-sm w-auto" data-kirim-otomatis aria-label="Urutkan">
                         @foreach (['status' => 'Perlu perhatian dulu', 'nama' => 'Nama A–Z', 'waktu' => 'Waktu absen'] as $k => $l)
                             <option value="{{ $k }}" @selected($urut === $k)>{{ $l }}</option>
                         @endforeach

@@ -6,7 +6,7 @@
 @php
     $urutSelect = function (?string $form) use ($urutOpsi, $urutAktif) {
         $html = '<select name="urut" class="form-select form-select-sm" aria-label="Urutkan" title="Urutkan"'
-            . ($form ? ' form="' . e($form) . '"' : '') . ' onchange="this.form.submit()">';
+            . ($form ? ' form="' . e($form) . '"' : '') . ' data-kirim-otomatis>';
         foreach ($urutOpsi as $kunci => $label) {
             $html .= '<option value="' . e($kunci) . '"' . ($kunci === $urutAktif ? ' selected' : '') . '>' . e($label) . '</option>';
         }

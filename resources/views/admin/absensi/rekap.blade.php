@@ -68,7 +68,7 @@
                     <input type="hidden" name="sampai" value="{{ $sampai->toDateString() }}">
                 </x-slot:hidden>
                 @if (count($unitOpsi) > 1)
-                    <select name="unit" class="form-select form-select-sm" aria-label="Saring bagian" onchange="this.form.submit()">
+                    <select name="unit" class="form-select form-select-sm" aria-label="Saring bagian" data-kirim-otomatis>
                         <option value="">Semua bagian</option>
                         @foreach ($unitOpsi as $u)<option value="{{ $u }}" @selected(request('unit') === $u)>{{ $u }}</option>@endforeach
                     </select>

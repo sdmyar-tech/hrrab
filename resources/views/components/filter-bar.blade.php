@@ -7,7 +7,7 @@
     Server (form GET; cari dikirim otomatis setelah berhenti mengetik ±1,5 dtk atau lewat Enter):
         <x-filter-bar :action="route('admin.pegawai.index')" id="filterPegawai" search="Cari pegawai, contoh: Siti"
             :count="$pegawais->total()" unit="pegawai" :filtered="$adaFilter" :reset="route('admin.pegawai.index')">
-            <select name="status" class="form-select form-select-sm" onchange="this.form.submit()">…</select>
+            <select name="status" class="form-select form-select-sm" data-kirim-otomatis>…</select>
         </x-filter-bar>
     Klien (tanpa muat ulang, baris [data-cari] di dalam target):
         <x-filter-bar target="#daftar-unit" search="Cari unit, contoh: TK" :count="$unit->count()" unit="unit" />

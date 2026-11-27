@@ -110,7 +110,7 @@
                                     @csrf
                                     <input type="hidden" name="ikut" value="{{ $p->ikut_absensi ? 0 : 1 }}">
                                     <div class="form-check form-switch hr-toggle m-0">
-                                        <input class="form-check-input" type="checkbox" role="switch" id="ikut-{{ $p->id }}" @checked($p->ikut_absensi) onchange="this.form.submit()">
+                                        <input class="form-check-input" type="checkbox" role="switch" id="ikut-{{ $p->id }}" @checked($p->ikut_absensi) data-kirim-otomatis>
                                         <label class="form-check-label small" for="ikut-{{ $p->id }}">{{ $p->ikut_absensi ? 'Ya' : 'Tidak' }}</label>
                                     </div>
                                 </form>
