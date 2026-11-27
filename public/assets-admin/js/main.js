@@ -418,7 +418,26 @@
           }
         }
 
-        input.addEventListener("input", saring);
+        // Kotak cari di bilah filter halaman: kata kunci ikut ke URL (?q=) supaya bisa dibagikan / tetap saat dimuat ulang.
+        var sinkronUrl = Boolean(input.closest(".hr-filter-bar"));
+        if (sinkronUrl && !input.value) {
+          var awal = new URLSearchParams(location.search).get("q");
+          if (awal) {
+            input.value = awal;
+          }
+        }
+        input.addEventListener("input", function () {
+          saring();
+          if (sinkronUrl && window.history && history.replaceState) {
+            var url = new URL(location.href);
+            if (input.value.trim()) {
+              url.searchParams.set("q", input.value.trim());
+            } else {
+              url.searchParams.delete("q");
+            }
+            history.replaceState(null, "", url);
+          }
+        });
         if (input.value) {
           saring();
         }
