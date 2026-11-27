@@ -9,7 +9,7 @@ use App\Models\User;
 use App\Support\ExcelExporter;
 use App\Support\Kalender;
 use Carbon\Carbon;
-use App\Support\FilterTanggal;
+use App\Support\FilterDaftar;
 use App\Support\HitungStatus;
 use App\Support\Notifikasi;
 use App\Support\PengajuanWorkflow;
@@ -26,18 +26,20 @@ class PengajuanCutiController extends Controller
 {
     public function index(Request $request): View
     {
-        $query = $this->filteredQuery($request);
+        $filter = $this->filter($request);
+        $query = $filter->terapkan($this->dasar($request));
         $urut = Urutan::terapkan($query, [
             ...Urutan::tanggal('tgl', 'Tanggal cuti', 'pengajuan_cutis.tanggal_mulai'),
             ...Urutan::tanggal('diajukan', 'Diajukan', 'pengajuan_cutis.created_at'),
             ...Urutan::abjad('nama', 'Nama', Urutan::namaPegawai('pengajuan_cutis')),
         ]);
-        $pengajuanCutis = $query->paginate(15)->withQueryString();
+        $filter->urut($urut);
+        $pengajuanCutis = $filter->paginasi($query);
         $bidangTabs = PengajuanWorkflow::gmTabCounts(PengajuanCuti::class, Auth::user());
         // Kartu angka: saringan yang sama tanpa status (baca-saja).
         $hitungStatus = HitungStatus::dari($this->filteredQuery($request->duplicate($request->except('status'))));
 
-        return view('admin.pengajuan-cuti.index', compact('pengajuanCutis', 'bidangTabs', 'hitungStatus') + $urut);
+        return view('admin.pengajuan-cuti.index', compact('pengajuanCutis', 'bidangTabs', 'hitungStatus', 'filter') + $urut);
     }
 
     public function show(PengajuanCuti $pengajuanCuti): View
@@ -88,30 +90,25 @@ class PengajuanCutiController extends Controller
         return ExcelExporter::download($filename, $headers, $rows, 'Pengajuan Cuti');
     }
 
-    private function filteredQuery(Request $request)
+    /** Definisi filter halaman ini (dipakai daftar & ekspor). */
+    private function filter(Request $request): FilterDaftar
+    {
+        return FilterDaftar::untuk($request)
+            ->cari(['dataPegawai.nama_lengkap', 'dataPegawai.nip'], 'Cari pegawai, contoh: Siti', 'Cari pengajuan cuti menurut nama atau NIP pegawai')
+            ->pilihan('status', 'Status', ['pending' => 'Menunggu', 'approved' => 'Disetujui', 'rejected' => 'Ditolak'])
+            ->pilihan('jenis', 'Jenis', ['tahunan' => 'Cuti Tahunan', 'besar' => 'Cuti Besar'], null, 'jenis_cuti')
+            ->bagian('unit_kerja')
+            ->rentangTanggal('tanggal_mulai', 'Tgl mulai')
+            ->rentangTanggal('tanggal_selesai', 'Tgl selesai', 'selesai')
+            ->pertahankan(['bidang']);
+    }
+
+    /** Query dasar: hanya yang boleh dilihat pengguna (+ bidang GM), belum disaring. */
+    private function dasar(Request $request)
     {
         $query = PengajuanCuti::with('dataPegawai.kepegawaian')->latest('tanggal_mulai')->latest('id');
         PengajuanWorkflow::scopeVisibleTo($query, Auth::user());
         PengajuanWorkflow::scopeBidangGm($query, Auth::user(), $request->query('bidang', 'saya'));
-
-        if ($search = $request->query('q')) {
-            $query->whereHas('dataPegawai', function ($q) use ($search) {
-                $q->where('nama_lengkap', 'like', "%{$search}%")
-                    ->orWhere('nip', 'like', "%{$search}%");
-            });
-        }
-
-        if ($request->filled('status')) {
-            $query->where('status', $request->string('status'));
-        }
-
-        if ($request->filled('jenis_cuti')) {
-            $query->where('jenis_cuti', $request->string('jenis_cuti'));
-        }
-
-        // Rentang tanggal (urutan terbalik ditukar, tanggal tidak sah diabaikan).
-        FilterTanggal::terapkan($query, 'tanggal_mulai', $request);
-        FilterTanggal::terapkanSelesai($query, 'tanggal_selesai', $request);
 
         // Dari kartu dashboard "Cuti Hari Ini": cuti disetujui yang sedang berlangsung.
         if ($request->boolean('berlangsung')) {
@@ -120,6 +117,11 @@ class PengajuanCutiController extends Controller
         }
 
         return $query;
+    }
+
+    private function filteredQuery(Request $request)
+    {
+        return $this->filter($request)->terapkan($this->dasar($request));
     }
 
     public function approve(Request $request, PengajuanCuti $pengajuanCuti): RedirectResponse
