@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Support\Absensi\PenilaianAbsensi;
 use App\Support\EvaluasiKontrakAlur;
 use App\Support\ExcelExporter;
+use App\Support\FilterDaftar;
 use App\Support\FilterTanggal;
 use App\Support\Notifikasi;
 use App\Support\RiwayatKontrak;
@@ -42,6 +43,7 @@ class EvaluasiKontrakController extends Controller
         [$daftar, $tab, $kelompok] = $this->daftar($request, $user);
 
         return view('admin.evaluasi-kontrak.index', [
+            'filter' => $this->filter($request),
             'daftar' => $daftar,
             'tab' => $tab,
             'jumlahTab' => array_map(fn ($c) => $c->count(), $kelompok),
@@ -85,6 +87,16 @@ class EvaluasiKontrakController extends Controller
         ]);
     }
 
+    /** Definisi filter halaman ini (tampilan + pembacaan nilai); penyaringan dilakukan di koleksi. */
+    private function filter(Request $request): FilterDaftar
+    {
+        return FilterDaftar::untuk($request)
+            ->cari(['dataPegawai.nama_lengkap', 'dataPegawai.nip', 'unit_kerja'], 'Cari pegawai, contoh: Siti atau SMK', 'Cari evaluasi kontrak menurut nama, NIP, atau bagian pegawai')
+            ->bagian('unit_kerja')
+            ->rentangTanggal('tanggal_habis_kontrak', 'Habis kontrak')
+            ->pertahankan(['tab']);
+    }
+
     /**
      * Evaluasi yang boleh dilihat pengguna, dikelompokkan per tab, lalu disaring tab & kata pencarian.
      *
@@ -101,10 +113,14 @@ class EvaluasiKontrakController extends Controller
             'semua' => $semua,
         ];
         $tab = array_key_exists($request->query('tab'), self::TAB) ? $request->query('tab') : ($kelompok['tugas']->isNotEmpty() ? 'tugas' : 'menunggu');
-        $kata = mb_strtolower(trim((string) $request->query('q')));
+        // Daftar ini disaring di koleksi (hak lihat dihitung di PHP), jadi FilterDaftar dipakai untuk membaca nilai filter yang sama.
+        $filter = $this->filter($request);
+        $kata = mb_strtolower($filter->kata());
+        $bagian = $filter->nilai('bagian');
 
         $daftar = $kelompok[$tab]
-            ->filter(fn ($e) => $kata === '' || str_contains(mb_strtolower(($e->dataPegawai?->nama_lengkap ?? '') . ' ' . $e->unit_kerja), $kata))
+            ->filter(fn ($e) => $kata === '' || str_contains(mb_strtolower(($e->dataPegawai?->nama_lengkap ?? '') . ' ' . ($e->dataPegawai?->nip ?? '') . ' ' . $e->unit_kerja), $kata))
+            ->filter(fn ($e) => ! $bagian || $e->unit_kerja === $bagian)
             // Rentang tanggal habis kontrak.
             ->filter(fn ($e) => FilterTanggal::cocok($e->tanggal_habis_kontrak, $request))
             // Yang berjalan: paling dekat habis dulu; yang selesai: terbaru dulu.

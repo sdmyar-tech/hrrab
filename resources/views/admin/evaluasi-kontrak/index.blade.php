@@ -4,9 +4,9 @@
 
 @section('content')
 @php
-    $adaFilter = request()->filled('q') || \App\Support\FilterTanggal::aktif(request());
+    $adaFilter = $filter->adaFilter();
     $jumlahDaftar = method_exists($daftar, 'total') ? $daftar->total() : $daftar->count();
-    $paramFilter = request()->only(['q', 'tanggal_dari', 'tanggal_sampai']);
+    $paramFilter = request()->only(['q', 'bagian', 'tanggal_dari', 'tanggal_sampai']);
     $ikonTab = ['tugas' => 'bi-hourglass-split', 'menunggu' => 'bi-arrow-repeat', 'selesai' => 'bi-check2-circle', 'semua' => 'bi-list-ul'];
 @endphp
 <main class="dashboard-content">
@@ -19,11 +19,7 @@
         </x-page-header>
 
         <x-card :padding="false" aria-label="Daftar evaluasi kontrak">
-            <x-filter-bar :action="route('admin.evaluasi-kontrak.index')"
-                search="Cari pegawai, contoh: Siti atau SMK" search-label="Cari evaluasi kontrak menurut nama pegawai atau bagian"
-                :count="$jumlahDaftar" unit="evaluasi" :filtered="$adaFilter" :reset="route('admin.evaluasi-kontrak.index', ['tab' => $tab])">
-                @include('partials.filter-tanggal', ['tanggalLabel' => 'Habis kontrak'])
-                <x-slot:hidden><input type="hidden" name="tab" value="{{ $tab }}"></x-slot:hidden>
+            <x-filter-bar :filter="$filter" :per-halaman="false" :count="$jumlahDaftar" unit="evaluasi">
                 <x-slot:chips>
                     @foreach (\App\Http\Controllers\Admin\EvaluasiKontrakController::TAB as $kode => $label)
                         <x-chip :href="route('admin.evaluasi-kontrak.index', ['tab' => $kode] + $paramFilter)" :active="$tab === $kode"
