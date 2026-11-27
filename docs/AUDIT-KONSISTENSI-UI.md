@@ -2,7 +2,8 @@
 
 Status: **disetujui, Fase 3 berjalan.** Keputusan: (1) pencarian memakai **debounce 1,5 dtk** (Enter / tombol Cari = seketika) — bukan Enter-saja; (2)–(5) sesuai usulan: filter Bagian di semua daftar pegawai-terkait, master baru Status Kerja (terkunci sebagian) & Kategori Pengumuman, migrasi dijalankan pengguna, Editor Data dikecualikan.
 
-Progres Fase 3: ✅ langkah 1 (`FilterDaftar` + `x-filter-bar :filter` + `[data-kirim-otomatis]`), ✅ halaman pilot **Pengajuan Lembur**. Berikutnya: Cuti → Izin → Formasi → Mutasi → SP → Evaluasi → Riwayat Kontrak → sisanya.
+Progres Fase 3: ✅ `FilterDaftar` + `x-filter-bar :filter` + `[data-kirim-otomatis]`. ✅ Sudah dimigrasi (14 halaman): Pengajuan Lembur, Cuti, Izin, Formasi; Mutasi & Rangkap; Surat Peringatan; Evaluasi Kontrak; Riwayat Kontrak; Lamaran; Lowongan; Kelola Akun; Data Pegawai; Log Aktivitas. Semuanya kini punya filter Bagian (bila relevan), "per halaman" 15/30/50, dan Reset seragam. ⏳ Berikutnya: Absensi (Harian, Rekap, Izin, Pengaturan), master (Bagian, Unit, Jabatan, Lokasi, Role), Pengumuman/Notifikasi/Permintaan Sandi, portal pegawai (riwayat pengajuan), lalu langkah 5–7 (master aktif/log, master baru, halaman di luar pola).
+Catatan konvensi: parameter lama dipertahankan di Data Pegawai (`unit_kerja`, `unit_organisasi`, `status_rekrutmen`) karena dipakai tautan dashboard; Log memakai `tanggal_dari/sampai` (sebelumnya `dari/sampai`).
 
 **Stack nyata:** Laravel + Blade (komponen `<x-…>`), Bootstrap 5, tanpa React/Vue. Karena itu "komponen" di dokumen ini = komponen Blade (`resources/views/components`) + helper PHP, bukan `<PageLayout>` ala React.
 

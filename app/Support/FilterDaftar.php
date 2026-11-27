@@ -38,6 +38,8 @@ final class FilterDaftar
     /** @var list<string> parameter lain yang ikut terbawa saat kirim & reset (mis. bidang, tab) */
     private array $pertahankan = [];
 
+    private int $bawaanPerHalaman = self::PER_HALAMAN;
+
     /** @var list<string> parameter yang ikut terkirim bersama form tetapi DIBUANG saat Reset (mis. filter dari grafik dashboard) */
     private array $hanyaKirim = [];
 
@@ -168,7 +170,15 @@ final class FilterDaftar
     {
         $n = (int) $this->request->query('per_page');
 
-        return in_array($n, self::PILIHAN_PER_HALAMAN, true) ? $n : self::PER_HALAMAN;
+        return in_array($n, self::PILIHAN_PER_HALAMAN, true) ? $n : $this->bawaanPerHalaman;
+    }
+
+    /** Ukuran halaman bawaan khusus halaman ini (harus salah satu PILIHAN_PER_HALAMAN), mis. Log = 30. */
+    public function bawaan(int $perHalaman): self
+    {
+        $this->bawaanPerHalaman = in_array($perHalaman, self::PILIHAN_PER_HALAMAN, true) ? $perHalaman : self::PER_HALAMAN;
+
+        return $this;
     }
 
     /** Ada filter yang sedang dipakai (cari, pilihan, atau tanggal)? Nilai kosong tidak dihitung. */

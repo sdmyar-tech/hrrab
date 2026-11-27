@@ -4,14 +4,15 @@
 
 @section('content')
 @php
-    $adaFilter = request()->hasAny(['q', 'modul', 'aksi', 'role', 'status', 'dari', 'sampai']);
+    $adaFilter = $filter->adaFilter();
+    $reset = $filter->urlReset();
     $lamaSimpan = fn (int $hari) => $hari % 365 === 0 ? ($hari / 365) . ' tahun' : $hari . ' hari';
-    $param = request()->except(['status', 'aksi', 'page']);
+    $param = request()->except(['status', 'aksi', 'tanggal_dari', 'page']);
     $kartu = [
         ['Aktivitas hari ini', $ringkas['hari_ini'], 'bi-activity', 'primary', null],
         ['Pengguna aktif hari ini', $ringkas['pengguna_hari_ini'], 'bi-people', 'info', null],
-        ['Masuk hari ini', $ringkas['login_hari_ini'], 'bi-box-arrow-in-right', 'success', route('admin.log.index', $param + ['aksi' => 'login', 'dari' => now()->toDateString()])],
-        ['Gagal hari ini', $ringkas['gagal_hari_ini'], 'bi-exclamation-triangle', $ringkas['gagal_hari_ini'] ? 'danger' : 'neutral', route('admin.log.index', $param + ['status' => 'gagal', 'dari' => now()->toDateString()])],
+        ['Masuk hari ini', $ringkas['login_hari_ini'], 'bi-box-arrow-in-right', 'success', route('admin.log.index', $param + ['aksi' => 'login', 'tanggal_dari' => now()->toDateString()])],
+        ['Gagal hari ini', $ringkas['gagal_hari_ini'], 'bi-exclamation-triangle', $ringkas['gagal_hari_ini'] ? 'danger' : 'neutral', route('admin.log.index', $param + ['status' => 'gagal', 'tanggal_dari' => now()->toDateString()])],
     ];
     $jenisUbah = ['tambah' => 'dibuat', 'ubah' => 'diubah', 'hapus' => 'dihapus'];
     $tampilNilai = fn ($v) => $v === null || $v === '' ? '—' : (is_bool($v) ? ($v ? 'Ya' : 'Tidak') : (is_array($v) ? json_encode($v, JSON_UNESCAPED_UNICODE) : $v));
@@ -34,42 +35,7 @@
         </section>
 
         <x-card :padding="false" aria-label="Daftar log aktivitas">
-            <x-filter-bar :action="route('admin.log.index')" id="filterLogForm" data-filter-daftar
-                search="Cari aktivitas, contoh: Siti atau cuti" search-label="Cari log menurut nama pengguna atau deskripsi aktivitas"
-                :count="$logs->total()" unit="aktivitas" :filtered="$adaFilter" :reset="route('admin.log.index')">
-                <select name="aksi" class="form-select form-select-sm" aria-label="Saring jenis aksi" onchange="this.form.submit()">
-                    <option value="">Semua aksi</option>
-                    @foreach (\App\Models\LogAktivitas::AKSI as $kunci => [$labelAksi])
-                        @continue($kunci === 'lainnya')
-                        <option value="{{ $kunci }}" @selected(request('aksi') === $kunci)>{{ $labelAksi }}</option>
-                    @endforeach
-                </select>
-                <select name="modul" class="form-select form-select-sm" aria-label="Saring modul" onchange="this.form.submit()">
-                    <option value="">Semua modul</option>
-                    @foreach ($modulOpsi as $m)
-                        <option value="{{ $m }}" @selected(request('modul') === $m)>{{ $m }}</option>
-                    @endforeach
-                </select>
-                <select name="role" class="form-select form-select-sm" aria-label="Saring role pengguna" onchange="this.form.submit()">
-                    <option value="">Semua role</option>
-                    @foreach (array_diff([...\App\Models\User::INTERNAL_ROLES, \App\Models\User::ROLE_PELAMAR], [\App\Models\User::ROLE_ADMIN]) as $r)
-                        <option value="{{ $r }}" @selected(request('role') === $r)>{{ \App\Models\User::roleLabelFor($r) }}</option>
-                    @endforeach
-                </select>
-                <select name="status" class="form-select form-select-sm" aria-label="Saring status aktivitas" onchange="this.form.submit()">
-                    <option value="">Semua status</option>
-                    <option value="berhasil" @selected(request('status') === 'berhasil')>Berhasil</option>
-                    <option value="gagal" @selected(request('status') === 'gagal')>Gagal</option>
-                </select>
-                {{-- Rentang tanggal memakai nama isian log sendiri (dari / sampai). --}}
-                <div class="input-group input-group-sm filter-tanggal" role="group" aria-label="Saring rentang tanggal">
-                    <span class="input-group-text"><i class="bi bi-calendar-range" aria-hidden="true"></i><span class="filter-tanggal-teks ms-1">Tanggal</span></span>
-                    <input type="date" name="dari" class="form-control" value="{{ request('dari') }}" aria-label="Dari tanggal" title="Dari tanggal" data-kirim-tanggal>
-                    <span class="input-group-text">s/d</span>
-                    <input type="date" name="sampai" class="form-control" value="{{ request('sampai') }}" aria-label="Sampai tanggal" title="Sampai tanggal" data-kirim-tanggal>
-                </div>
-                @include('partials.urut', ['urutForm' => 'filterLogForm'])
-            </x-filter-bar>
+            <x-filter-bar :filter="$filter" :count="$logs->total()" unit="aktivitas" />
 
             <x-table caption="Daftar log aktivitas" id="log-tabel" class="log-tabel-wadah" sticky scroll>
                 <x-slot:head>
@@ -168,7 +134,7 @@
                         :title="$adaFilter ? 'Tidak ada aktivitas yang cocok' : 'Belum ada aktivitas tercatat'">
                         {{ $adaFilter ? 'Coba kata kunci lain atau reset filter.' : 'Tindakan pengguna akan tercatat di sini secara otomatis.' }}
                         @if ($adaFilter)
-                            <x-slot:action><x-button :href="route('admin.log.index')" variant="secondary" icon="bi-x-circle">Reset filter</x-button></x-slot:action>
+                            <x-slot:action><x-button :href="$reset" variant="secondary" icon="bi-x-circle">Reset filter</x-button></x-slot:action>
                         @endif
                     </x-table-empty>
                 @endforelse

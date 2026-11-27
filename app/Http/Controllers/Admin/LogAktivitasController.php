@@ -7,6 +7,7 @@ use App\Models\LogAktivitas;
 use App\Models\User;
 use App\Support\ArsipLog;
 use App\Support\ExcelExporter;
+use App\Support\FilterDaftar;
 use App\Support\Urutan;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -17,17 +18,19 @@ class LogAktivitasController extends Controller
     public function index(Request $request): View
     {
         $hariIni = LogAktivitas::whereDate('created_at', now()->toDateString());
-        $query = $this->filteredQuery($request);
+        $filter = $this->filter($request);
+        $query = $filter->terapkan(LogAktivitas::query());
         $urut = Urutan::terapkan($query, [
             ...Urutan::tanggal('waktu', 'Waktu', 'log_aktivitas.created_at'),
             ...Urutan::abjad('pengguna', 'Pengguna', 'log_aktivitas.nama_pengguna'),
             ...Urutan::abjad('modul', 'Modul', 'log_aktivitas.modul'),
         ]);
+        $filter->urut($urut);
 
         return view('admin.log.index', [
             ...$urut,
-            'logs' => $query->paginate(30)->withQueryString(),
-            'modulOpsi' => LogAktivitas::query()->distinct()->orderBy('modul')->pluck('modul'),
+            'logs' => $filter->paginasi($query),
+            'filter' => $filter,
             'retensi' => ArsipLog::retensi(),
             'arsip' => ArsipLog::daftarArsip(),
             'ringkas' => [
@@ -67,16 +70,33 @@ class LogAktivitasController extends Controller
         ], $rows, 'Log Aktivitas');
     }
 
+    /** Definisi filter halaman ini (dipakai daftar & ekspor). */
+    private function filter(Request $request): FilterDaftar
+    {
+        $aksi = [];
+        foreach (LogAktivitas::AKSI as $kunci => [$label]) {
+            if ($kunci !== 'lainnya') {
+                $aksi[$kunci] = $label;
+            }
+        }
+        $role = [];
+        foreach (array_diff([...User::INTERNAL_ROLES, User::ROLE_PELAMAR], [User::ROLE_ADMIN]) as $r) {
+            $role[$r] = User::roleLabelFor($r);
+        }
+        $modul = LogAktivitas::query()->distinct()->orderBy('modul')->pluck('modul')->mapWithKeys(fn ($m) => [$m => $m])->all();
+
+        return FilterDaftar::untuk($request)
+            ->cari(['nama_pengguna', 'deskripsi'], 'Cari aktivitas, contoh: Siti atau cuti', 'Cari log menurut nama pengguna atau deskripsi aktivitas')
+            ->pilihan('status', 'Status', ['berhasil' => 'Berhasil', 'gagal' => 'Gagal'])
+            ->pilihan('aksi', 'Aksi', $aksi)
+            ->pilihan('modul', 'Modul', $modul)
+            ->pilihan('role', 'Role', $role)
+            ->rentangTanggal('created_at', 'Tanggal')
+            ->bawaan(30);
+    }
+
     private function filteredQuery(Request $request)
     {
-        return LogAktivitas::query()
-            ->when($request->query('q'), fn ($q, $cari) => $q->where(fn ($w) => $w->where('nama_pengguna', 'like', "%{$cari}%")
-                ->orWhere('deskripsi', 'like', "%{$cari}%")))
-            ->when($request->query('modul'), fn ($q, $modul) => $q->where('modul', $modul))
-            ->when($request->query('aksi'), fn ($q, $aksi) => $q->where('aksi', $aksi))
-            ->when($request->query('status'), fn ($q, $status) => $q->where('status', $status))
-            ->when($request->query('role'), fn ($q, $role) => $q->where('role', $role))
-            ->when($request->query('dari'), fn ($q, $dari) => $q->whereDate('created_at', '>=', $dari))
-            ->when($request->query('sampai'), fn ($q, $sampai) => $q->whereDate('created_at', '<=', $sampai));
+        return $this->filter($request)->terapkan(LogAktivitas::query());
     }
 }
