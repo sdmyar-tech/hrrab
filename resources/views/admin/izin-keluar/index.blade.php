@@ -4,8 +4,8 @@
 
 @section('content')
 @php
-    $adaFilter = request()->hasAny(['q', 'status', 'jenis', 'tanggal_dari', 'tanggal_sampai']);
-    $reset = route('admin.izin-keluar.index', $bidangTabs ? ['bidang' => request('bidang', 'saya')] : []);
+    $adaFilter = $filter->adaFilter();
+    $reset = $filter->urlReset();
 @endphp
 <main class="dashboard-content">
     <div class="container-fluid">
@@ -20,25 +20,8 @@
         @include('admin.partials.gm-bidang-tabs', ['route' => 'admin.izin-keluar.index', 'bagian' => 'peringatan'])
 
         <x-card :padding="false" aria-label="Daftar izin">
-            <x-filter-bar :action="route('admin.izin-keluar.index')" id="filterIzinKeluarForm"
-                search="Cari pegawai atau tiket, contoh: Siti" search-label="Cari izin menurut nama, NIP, atau kode tiket"
-                :count="$izinKeluars->total()" unit="izin" :filtered="$adaFilter" :reset="$reset">
-                <select name="status" class="form-select form-select-sm" aria-label="Saring status" onchange="this.form.submit()">
-                    <option value="">Semua status</option>
-                    <option value="pending" @selected(request('status') == 'pending')>Menunggu</option>
-                    <option value="approved" @selected(request('status') == 'approved')>Disetujui</option>
-                    <option value="rejected" @selected(request('status') == 'rejected')>Ditolak</option>
-                </select>
-                <select name="jenis" class="form-select form-select-sm" aria-label="Saring jenis izin" onchange="this.form.submit()">
-                    <option value="">Semua jenis</option>
-                    @foreach (\App\Models\PengajuanIzinKeluar::JENIS as $kode => $label)
-                        <option value="{{ $kode }}" @selected(request('jenis') === $kode)>{{ $label }}</option>
-                    @endforeach
-                </select>
-                @include('partials.filter-tanggal', ['tanggalLabel' => 'Tanggal'])
-                @include('partials.urut', ['urutForm' => 'filterIzinKeluarForm'])
+            <x-filter-bar :filter="$filter" :count="$izinKeluars->total()" unit="izin">
                 @if ($bidangTabs)
-                    <x-slot:hidden><input type="hidden" name="bidang" value="{{ request('bidang', 'saya') }}"></x-slot:hidden>
                     <x-slot:chips>@include('admin.partials.gm-bidang-tabs', ['route' => 'admin.izin-keluar.index', 'bagian' => 'chip'])</x-slot:chips>
                 @endif
             </x-filter-bar>

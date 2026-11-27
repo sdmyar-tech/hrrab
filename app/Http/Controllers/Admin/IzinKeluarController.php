@@ -6,7 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\PengajuanIzinKeluar;
 use App\Models\User;
 use App\Support\ExcelExporter;
-use App\Support\FilterTanggal;
+use App\Support\FilterDaftar;
 use App\Support\HitungStatus;
 use App\Support\Kalender;
 use App\Support\Notifikasi;
@@ -25,18 +25,20 @@ class IzinKeluarController extends Controller
 {
     public function index(Request $request): View
     {
-        $query = $this->filteredQuery($request);
+        $filter = $this->filter($request);
+        $query = $filter->terapkan($this->dasar($request));
         $urut = Urutan::terapkan($query, [
             ...Urutan::tanggal('tgl', 'Tanggal izin', 'pengajuan_izin_keluars.tanggal'),
             ...Urutan::tanggal('diajukan', 'Diajukan', 'pengajuan_izin_keluars.created_at'),
             ...Urutan::abjad('nama', 'Nama', Urutan::namaPegawai('pengajuan_izin_keluars')),
         ]);
-        $izinKeluars = $query->paginate(15)->withQueryString();
+        $filter->urut($urut);
+        $izinKeluars = $filter->paginasi($query);
         $bidangTabs = PengajuanWorkflow::gmTabCounts(PengajuanIzinKeluar::class, Auth::user());
         // Kartu angka: saringan yang sama tanpa status (baca-saja).
         $hitungStatus = HitungStatus::dari($this->filteredQuery($request->duplicate($request->except('status'))));
 
-        return view('admin.izin-keluar.index', compact('izinKeluars', 'bidangTabs', 'hitungStatus') + $urut);
+        return view('admin.izin-keluar.index', compact('izinKeluars', 'bidangTabs', 'hitungStatus', 'filter') + $urut);
     }
 
     public function show(PengajuanIzinKeluar $izinKeluar): View
@@ -77,26 +79,31 @@ class IzinKeluarController extends Controller
         ], $rows, 'Izin');
     }
 
-    private function filteredQuery(Request $request)
+    /** Definisi filter halaman ini (dipakai daftar & ekspor). */
+    private function filter(Request $request): FilterDaftar
+    {
+        return FilterDaftar::untuk($request)
+            ->cari(['kode_tiket', 'dataPegawai.nama_lengkap', 'dataPegawai.nip'], 'Cari pegawai atau tiket, contoh: Siti', 'Cari izin menurut nama, NIP, atau kode tiket')
+            ->pilihan('status', 'Status', ['pending' => 'Menunggu', 'approved' => 'Disetujui', 'rejected' => 'Ditolak'])
+            ->pilihan('jenis', 'Jenis', PengajuanIzinKeluar::JENIS)
+            ->bagian('unit_kerja')
+            ->rentangTanggal('tanggal', 'Tanggal')
+            ->pertahankan(['bidang']);
+    }
+
+    /** Query dasar: hanya yang boleh dilihat pengguna (+ bidang GM), belum disaring. */
+    private function dasar(Request $request)
     {
         $query = PengajuanIzinKeluar::with('dataPegawai.kepegawaian')->latest('tanggal')->latest('id');
         PengajuanWorkflow::scopeVisibleTo($query, Auth::user());
         PengajuanWorkflow::scopeBidangGm($query, Auth::user(), $request->query('bidang', 'saya'));
 
-        if ($search = $request->query('q')) {
-            $query->where(fn ($q) => $q->where('kode_tiket', 'like', "%{$search}%")
-                ->orWhereHas('dataPegawai', fn ($p) => $p->where('nama_lengkap', 'like', "%{$search}%")->orWhere('nip', 'like', "%{$search}%")));
-        }
-        if ($request->filled('status')) {
-            $query->where('status', $request->string('status'));
-        }
-        if (array_key_exists((string) $request->query('jenis'), PengajuanIzinKeluar::JENIS)) {
-            $query->where('jenis', $request->query('jenis'));
-        }
-        // Rentang tanggal (urutan terbalik ditukar, tanggal tidak sah diabaikan).
-        FilterTanggal::terapkan($query, 'tanggal', $request);
-
         return $query;
+    }
+
+    private function filteredQuery(Request $request)
+    {
+        return $this->filter($request)->terapkan($this->dasar($request));
     }
 
     public function approve(PengajuanIzinKeluar $izinKeluar): RedirectResponse
