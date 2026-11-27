@@ -4,7 +4,9 @@ namespace App\Http\Controllers;
 
 use App\Models\PermintaanGantiPassword;
 use App\Models\User;
+use App\Support\FilterDaftar;
 use App\Support\Notifikasi;
+use App\Support\Urutan;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -81,14 +83,25 @@ class PermintaanPasswordController extends Controller
     }
 
     /** Admin/Kepala SDM: daftar permintaan. */
-    public function index(): View
+    public function index(Request $request): View
     {
-        $permintaan = PermintaanGantiPassword::with('user', 'pemroses')
+        $statusOpsi = array_map(fn ($s) => $s[0], PermintaanGantiPassword::STATUS);
+        $filter = FilterDaftar::untuk($request)
+            ->cari(['user.name', 'user.email', 'alasan'], 'Cari pemohon atau alasan, contoh: Siti', 'Cari permintaan menurut nama, email, atau alasan')
+            ->pilihan('status', 'Status', $statusOpsi)
+            ->rentangTanggal('created_at', 'Diajukan');
+        $query = $filter->terapkan(PermintaanGantiPassword::with('user', 'pemroses')
             ->orderByRaw("CASE status WHEN 'pending' THEN 0 WHEN 'approved' THEN 1 ELSE 2 END")
-            ->latest('id')->paginate(20);
+            ->latest('id'));
+        $filter->urut(Urutan::terapkan($query, [
+            'prioritas' => ['Menunggu dulu, terbaru', fn ($q, $arah) => $q->orderByRaw("CASE permintaan_ganti_passwords.status WHEN 'pending' THEN 0 WHEN 'approved' THEN 1 ELSE 2 END")->orderByDesc('permintaan_ganti_passwords.id'), 'desc'],
+            ...Urutan::tanggal('diajukan', 'Diajukan', 'permintaan_ganti_passwords.created_at'),
+        ]));
+        $permintaan = $filter->paginasi($query);
 
         return view('admin.permintaan-password.index', [
             'permintaan' => $permintaan,
+            'filter' => $filter,
             'menunggu' => PermintaanGantiPassword::where('status', PermintaanGantiPassword::STATUS_PENDING)->count(),
         ]);
     }

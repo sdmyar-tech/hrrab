@@ -4,7 +4,7 @@
 
 @section('content')
 <main class="dashboard-content">
-    <div class="container-fluid px-3 px-lg-4 py-4">
+    <div class="container-fluid">
         <x-page-header title="Permintaan Ganti Sandi" eyebrow="Sistem"
             subtitle="Pegawai mengajukan penggantian kata sandi dari halaman Profil. Setelah Anda setujui, form ganti kata sandi muncul di akun pegawai itu (sekali pakai)." />
 
@@ -12,10 +12,12 @@
             <div class="col-sm-4"><x-stat-card label="Menunggu persetujuan" :value="$menunggu" icon="bi-hourglass-split" :tone="$menunggu ? 'warning' : 'neutral'" meta="Perlu diputuskan" /></div>
         </div>
 
-        <x-card title="Daftar Permintaan" icon="bi-key" :padding="false">
-            <x-table caption="Permintaan ganti kata sandi">
+        <x-card :padding="false" aria-label="Daftar permintaan ganti sandi">
+            <x-filter-bar :filter="$filter" :count="$permintaan->total()" unit="permintaan" />
+
+            <x-table caption="Permintaan ganti kata sandi" sticky striped scroll>
                 <x-slot:head>
-                    <tr><th>Pemohon</th><th>Alasan</th><th>Diajukan</th><th>Status</th><th class="text-end">Aksi</th></tr>
+                    <tr><th>Pemohon</th><th>Alasan</th><th>Diajukan</th><th>Status</th><th class="hr-kolom-aksi">Aksi</th></tr>
                 </x-slot:head>
                 @forelse ($permintaan as $p)
                     <tr>
@@ -53,15 +55,16 @@
                         </td>
                     </tr>
                 @empty
-                    <tr>
-                        <td colspan="5">
-                            <x-empty-state icon="bi-key" title="Belum ada permintaan" compact>Permintaan dari pegawai akan tampil di sini.</x-empty-state>
-                        </td>
-                    </tr>
+                    <x-table-empty :colspan="5" :icon="$filter->adaFilter() ? 'bi-search' : 'bi-key'" :title="$filter->adaFilter() ? 'Tidak ada permintaan yang cocok' : 'Belum ada permintaan'">
+                        {{ $filter->adaFilter() ? 'Coba kata kunci lain atau reset filter.' : 'Permintaan dari pegawai akan tampil di sini.' }}
+                        @if ($filter->adaFilter())
+                            <x-slot:action><x-button :href="$filter->urlReset()" variant="secondary" icon="bi-x-circle">Reset filter</x-button></x-slot:action>
+                        @endif
+                    </x-table-empty>
                 @endforelse
             </x-table>
             @if ($permintaan->hasPages())
-                <x-slot:footer>{{ $permintaan->links() }}</x-slot:footer>
+                <x-slot:footer><x-pagination :paginator="$permintaan" /></x-slot:footer>
             @endif
         </x-card>
     </div>

@@ -15,7 +15,7 @@ Catatan konvensi: parameter lama dipertahankan di Data Pegawai (`unit_kerja`, `u
 
 1. **Kondisinya lebih rapi dari yang dikira.** 23 halaman daftar admin sudah memakai `x-filter-bar` (dan hampir semuanya juga `x-page-header`, `x-table`, `x-table-empty`, `x-pagination`): `x-page-header`, `x-filter-bar`, `x-table` (+ `x-table-empty`, `x-pagination`). Perombakan UI Batch 1–4 sudah menyatukan kerangkanya. Jadi pekerjaan terbesar **bukan** membuat layout baru, melainkan menutup celah: filter yang tidak lengkap, 5 halaman yang masih "pola sendiri", ukuran halaman yang tidak seragam, dan master data yang tidak setara.
 2. **Masalah terbesar ada di isi filter, bukan di kerangka.** Setiap halaman menulis ulang `<select … onchange="this.form.submit()">` sendiri (±35 tempat) dan controller menyaring query dengan kodenya sendiri. Akibatnya halaman kembar punya filter berbeda (lihat matriks 3).
-3. **Master data tidak setara:** dari 6 master referensi (Bagian, Unit, Jabatan, Lokasi, Role, Hari libur), hanya Jabatan yang punya jejak audit (log) dan hanya Role & Hari libur yang punya aktif/nonaktif.
+3. **Master data tidak setara:** dari 6 master referensi (Bagian, Unit, Jabatan, Lokasi, Role, Hari libur), semuanya sudah punya jejak audit (`DicatatLog`; koreksi dari versi awal dokumen ini), tetapi hanya Role & Hari libur yang punya aktif/nonaktif.
 4. **Ada satu benturan dengan permintaan Anda sebelumnya** (debounce vs cari manual) — lihat "Keputusan yang saya butuhkan".
 
 ---
@@ -75,7 +75,7 @@ Catatan konvensi: parameter lama dipertahankan di Data Pegawai (`unit_kerja`, `u
 | Kartu statistik | ❌ | ❌ | ❌ | ❌ | ✅ |
 | Kolom "dipakai/jumlah" | Pegawai | Pegawai Aktif | Dipakai | Pegawai Aktif + Lowongan | Akun |
 | Aktif/nonaktif | ❌ | ❌ | ❌ | ❌ | ✅ |
-| Log perubahan (`DicatatLog`) | ❌ | ❌ | ✅ | ❌ | ❌ |
+| Log perubahan (`DicatatLog`) | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Hapus bila dipakai | diblokir | diblokir | diblokir | diblokir | akun dipindah ke role pengganti |
 | Cari | klien | klien | klien | klien | klien |
 
@@ -140,12 +140,12 @@ Legenda: ✅ ada · ❌ belum ada padahal relevan · — tidak relevan · (K) sa
 
 | Data | Halaman | Tabel DB | Aktif/Nonaktif | Log perubahan | Dilindungi saat dipakai |
 |---|---|---|---|---|---|
-| Bagian | Bagian & Koordinator | `units` | ❌ | ❌ | ✅ |
-| Unit | Master Unit | `unit_organisasis` | ❌ | ❌ | ✅ |
+| Bagian | Bagian & Koordinator | `units` | ❌ | ✅ | ✅ |
+| Unit | Master Unit | `unit_organisasis` | ❌ | ✅ | ✅ |
 | Jabatan | Master Jabatan | `jabatans` | ❌ | ✅ | ✅ |
-| Lokasi kerja | Master Lokasi Kerja | `lokasi_kerjas` | ❌ | ❌ | ✅ |
-| Role & hak akses | Master Role | `roles`, `permissions` | ✅ | ❌ | ✅ |
-| Hari libur | Kalender | `hari_liburs` | ✅ | ❌ | — |
+| Lokasi kerja | Master Lokasi Kerja | `lokasi_kerjas` | ❌ | ✅ | ✅ |
+| Role & hak akses | Master Role | `roles`, `permissions` | ✅ | ✅ | ✅ |
+| Hari libur | Kalender | `hari_liburs` | ✅ | ✅ | — |
 | Tangga alur persetujuan | Tangga Alur | `tangga_alurs` | — | ✅ | — |
 | Riwayat kontrak pegawai | Riwayat Kontrak | `kontrak_pegawais` | — | ✅ | — |
 
