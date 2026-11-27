@@ -13,7 +13,7 @@ use App\Models\Penugasan;
 use App\Models\ScreeningOnboarding;
 use App\Models\User;
 use App\Support\ExcelExporter;
-use App\Support\FilterTanggal;
+use App\Support\FilterDaftar;
 use App\Support\InterviewFlow;
 use App\Support\Kalender;
 use App\Support\Notifikasi;
@@ -39,7 +39,8 @@ class LamaranController extends Controller
         /** @var User $user */
         $user = Auth::user();
 
-        $query = $this->filteredQuery($request, $user);
+        $filter = $this->filter($request, $user);
+        $query = $filter->terapkan($this->dasar($user));
         // Nama kandidat: pelamar umum (data_pelamars) atau kandidat internal (data_pegawais).
         $namaKandidat = 'coalesce((select nama_lengkap from data_pelamars where data_pelamars.id = lamarans.data_pelamar_id), '
             . Urutan::namaPegawai('lamarans') . ')';
@@ -50,7 +51,8 @@ class LamaranController extends Controller
             ...Urutan::abjad('jabatan', 'Jabatan', 'lamarans.jabatan_tujuan'),
             ...Urutan::abjad('unit', 'Bagian', 'lamarans.unit_kerja_tujuan'),
         ]);
-        $lamarans = $query->paginate(15)->withQueryString();
+        $filter->urut($urut);
+        $lamarans = $filter->paginasi($query);
 
         // Kartu angka (baca-saja): saringan yang sama tanpa status.
         $perStatus = $this->filteredQuery($request->duplicate($request->except('status')), $user)->toBase()
@@ -61,6 +63,7 @@ class LamaranController extends Controller
 
         return view('admin.lamaran.index', [
             'lamarans' => $lamarans,
+            'filter' => $filter,
             'canReview' => RekrutmenAccess::canReview($user),
             'hitungStatus' => $hitungStatus,
             ...$urut,
@@ -120,7 +123,29 @@ class LamaranController extends Controller
         return ExcelExporter::downloadMultiSheet(ExcelExporter::namaFile('jadwal-rekrutmen'), EksporController::sheetJadwal($lamarans));
     }
 
-    private function filteredQuery(Request $request, User $user)
+    /** Definisi filter halaman ini (dipakai daftar & ekspor). */
+    private function filter(Request $request, User $user): FilterDaftar
+    {
+        // Lowongan yang boleh dilihat pengguna ini.
+        $lowongan = RekrutmenAccess::scopeUnitKerja(Lowongan::query(), $user)->latest()->get(['id', 'judul', 'unit_kerja'])
+            ->mapWithKeys(fn ($l) => [$l->id => $l->judul . ' · ' . $l->unit_kerja])->all();
+
+        return FilterDaftar::untuk($request)
+            ->cari(['dataPelamar.nama_lengkap', 'dataPelamar.email', 'dataPegawai.nama_lengkap', 'dataPegawai.email'], 'Cari kandidat, contoh: Budi Santoso', 'Cari lamaran menurut nama atau email kandidat')
+            ->pilihan('status', 'Status', [
+                'menunggu_verifikasi' => 'Menunggu verifikasi', 'proses' => 'Dalam proses', 'diterima' => 'Diterima',
+                'ditolak' => 'Ditolak', 'dibatalkan' => 'Dibatalkan pelamar',
+            ])
+            ->pilihan('lowongan_id', 'Lowongan', $lowongan)
+            ->pilihan('jalur', 'Jalur', ['umum' => 'Jalur umum (lowongan)', 'internal' => 'Jalur langsung (internal)'])
+            // Bagian = bagian lowongan, atau bagian tujuan untuk kandidat internal tanpa lowongan.
+            ->bagian(fn ($q, $v) => $q->where(fn ($w) => $w->whereHas('lowongan', fn ($l) => $l->where('unit_kerja', $v))
+                ->orWhere(fn ($t) => $t->whereNull('lowongan_id')->where('unit_kerja_tujuan', $v))))
+            ->rentangTanggal('lamarans.created_at', 'Masuk');
+    }
+
+    /** Query dasar: lamaran dalam lingkup pengguna, belum disaring. */
+    private function dasar(User $user)
     {
         $query = Lamaran::with([
             'dataPelamar.user',
@@ -137,30 +162,12 @@ class LamaranController extends Controller
             });
         }
 
-        if ($request->filled('jalur')) {
-            $query->where('jalur', $request->string('jalur'));
-        }
-
-        if ($search = $request->query('q')) {
-            $cari = function ($q) use ($search) {
-                $q->where('nama_lengkap', 'like', "%{$search}%")
-                    ->orWhere('email', 'like', "%{$search}%");
-            };
-            $query->where(fn ($q) => $q->whereHas('dataPelamar', $cari)->orWhereHas('dataPegawai', $cari));
-        }
-
-        if ($request->filled('status')) {
-            $query->where('status', $request->string('status'));
-        }
-
-        if ($request->filled('lowongan_id')) {
-            $query->where('lowongan_id', $request->integer('lowongan_id'));
-        }
-
-        // Rentang tanggal lamaran masuk.
-        FilterTanggal::terapkan($query, 'lamarans.created_at', $request);
-
         return $query;
+    }
+
+    private function filteredQuery(Request $request, User $user)
+    {
+        return $this->filter($request, $user)->terapkan($this->dasar($user));
     }
 
     public function show(Lamaran $lamaran): View

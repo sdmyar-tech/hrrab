@@ -4,7 +4,8 @@
 
 @section('content')
 @php
-    $adaFilter = request()->hasAny(['q', 'status', 'jalur', 'lowongan_id', 'tanggal_dari', 'tanggal_sampai']);
+    $adaFilter = $filter->adaFilter();
+    $reset = $filter->urlReset();
     $statusAktif = (string) request('status');
     $param = request()->except(['status', 'page']);
     // Kartu angka: klik = saring status (saringan lain tetap).
@@ -15,13 +16,6 @@
         ['proses', 'Dalam proses', $hitungStatus['proses'], 'bi-arrow-repeat', 'info', 'Interview, onboarding, kontrak'],
         ['diterima', 'Diterima', $hitungStatus['diterima'], 'bi-check2-circle', 'success', 'Direkrut / ditetapkan'],
     ];
-    $statusOpsi = [
-        'menunggu_verifikasi' => 'Menunggu verifikasi', 'proses' => 'Dalam proses', 'diterima' => 'Diterima',
-        'ditolak' => 'Ditolak', 'dibatalkan' => 'Dibatalkan pelamar',
-    ];
-    // Pilihan saringan lowongan (backend sudah mendukung ?lowongan_id): hanya lowongan yang boleh dilihat pengguna ini.
-    $opsiLowongan = \App\Support\RekrutmenAccess::scopeUnitKerja(\App\Models\Lowongan::query(), auth()->user())
-        ->latest()->get(['id', 'judul', 'unit_kerja']);
 @endphp
 <main class="dashboard-content">
     <div class="container-fluid">
@@ -46,29 +40,7 @@
         </section>
 
         <x-card :padding="false" aria-label="Daftar lamaran">
-            <x-filter-bar :action="route('admin.lamaran.index')" id="filterLamaranForm"
-                search="Cari kandidat, contoh: Budi Santoso" search-label="Cari lamaran menurut nama atau email kandidat"
-                :count="$lamarans->total()" unit="lamaran" :filtered="$adaFilter" :reset="route('admin.lamaran.index')">
-                <select name="status" class="form-select form-select-sm" aria-label="Saring status lamaran" onchange="this.form.submit()">
-                    <option value="">Semua status</option>
-                    @foreach ($statusOpsi as $nilai => $label)
-                        <option value="{{ $nilai }}" @selected($statusAktif === $nilai)>{{ $label }}</option>
-                    @endforeach
-                </select>
-                <select name="lowongan_id" class="form-select form-select-sm rk-saring-lowongan" aria-label="Saring lowongan" onchange="this.form.submit()">
-                    <option value="">Semua lowongan</option>
-                    @foreach ($opsiLowongan as $lw)
-                        <option value="{{ $lw->id }}" @selected((string) request('lowongan_id') === (string) $lw->id)>{{ $lw->judul }} · {{ $lw->unit_kerja }}</option>
-                    @endforeach
-                </select>
-                <select name="jalur" class="form-select form-select-sm" aria-label="Saring jalur lamaran" onchange="this.form.submit()">
-                    <option value="">Semua jalur</option>
-                    <option value="umum" @selected(request('jalur') === 'umum')>Jalur umum (lowongan)</option>
-                    <option value="internal" @selected(request('jalur') === 'internal')>Jalur langsung (internal)</option>
-                </select>
-                @include('partials.filter-tanggal', ['tanggalLabel' => 'Masuk'])
-                @include('partials.urut', ['urutForm' => 'filterLamaranForm'])
-            </x-filter-bar>
+            <x-filter-bar :filter="$filter" :count="$lamarans->total()" unit="lamaran" />
 
             <x-table caption="Daftar lamaran" id="tabelLamaran" sticky striped scroll>
                 <x-slot:head>
@@ -180,7 +152,7 @@
                         {{ $adaFilter ? 'Coba kata kunci lain atau reset filter untuk melihat semua lamaran.' : 'Lamaran dari halaman karier dan kandidat yang ditambahkan langsung akan tampil di sini.' }}
                         <x-slot:action>
                             @if ($adaFilter)
-                                <x-button :href="route('admin.lamaran.index')" variant="secondary" icon="bi-x-circle">Reset filter</x-button>
+                                <x-button :href="$reset" variant="secondary" icon="bi-x-circle">Reset filter</x-button>
                             @elseif ($canReview)
                                 <x-button :href="route('admin.lamaran.internal.create')" icon="bi-person-plus">Tambah Kandidat Internal</x-button>
                             @endif

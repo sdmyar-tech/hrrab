@@ -2706,3 +2706,7 @@ thead .rl-kol-hak { z-index: 3; background: var(--admin-surface-soft); }
 #per-orang .hr-card-head { background: linear-gradient(90deg, var(--hr-primary-soft), transparent 70%); }
 @media (min-width: 1200px) { #per-orang .hr-card-body { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--hr-space-3); } #per-orang .hr-card-body > p { grid-column: 1 / -1; } #per-orang .tangga-sel { margin-bottom: 0 !important; } }
 @media (prefers-reduced-motion: reduce) { .tangga-sel { transition: none; } }
+
+/* Bilah filter berbasis konfigurasi (x-filter-bar :filter): pilihan dengan teks panjang (mis. judul lowongan) tidak melebarkan baris. */
+@media (min-width: 576px) { .hr-filter-bar .hr-filter-bar-baris > select.form-select { max-width: 16rem; } }
+.hr-filter-bar .filter-bulan { width: auto; flex-wrap: nowrap; }
