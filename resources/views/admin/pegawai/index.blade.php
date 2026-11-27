@@ -5,7 +5,8 @@
 @section('content')
 @php
     // Ada saringan aktif (pencarian, dropdown, atau klik grafik dashboard) → tampilkan "ditemukan" & Reset filter.
-    $adaFilter = request()->hasAny(['q', 'unit_kerja', 'unit_organisasi', 'status_rekrutmen', 'tanggal_dari', 'tanggal_sampai', 'kontrak_dari', 'kontrak_sampai']) || $saringanDashboard;
+    $adaFilter = $filter->adaFilter() || $saringanDashboard;
+    $reset = $filter->urlReset();
     $toneStatus = fn (string $status) => match (strtolower($status)) {
         'tetap', 'aktif' => 'success',
         'kontrak' => 'info',
@@ -31,43 +32,9 @@
         @endif
 
         <x-card :padding="false" aria-label="Daftar pegawai">
-            <x-filter-bar :action="route('admin.pegawai.index')" id="filterPegawaiForm" search-id="searchInput"
-                search="Cari pegawai, contoh: Siti atau 115010920001" search-label="Cari pegawai menurut nama, NIP, email, atau jabatan"
-                :count="$pegawais->total()" unit="pegawai" :filtered="$adaFilter" :reset="route('admin.pegawai.index')">
-                {{-- Pilihan bagian sesuai lingkup pengguna; satu bagian saja (mis. kepala satu bagian) tidak perlu disaring. --}}
-                @if (count($unitKerjaOptions) > 1)
-                    <select name="unit_kerja" class="form-select form-select-sm" aria-label="Saring bagian" onchange="this.form.submit()">
-                        <option value="">Semua bagian{{ count($unitKerjaOptions) < count(config('kepegawaian.unit_kerja')) ? ' saya' : '' }}</option>
-                        @foreach ($unitKerjaOptions as $unit)
-                            <option value="{{ $unit }}" @selected(request('unit_kerja') == $unit)>{{ $unit }}</option>
-                        @endforeach
-                    </select>
-                @endif
-                <select name="status_rekrutmen" class="form-select form-select-sm" aria-label="Saring status pegawai" onchange="this.form.submit()">
-                    <option value="">Semua status</option>
-                    <option value="Aktif" @selected(request('status_rekrutmen') == 'Aktif')>Aktif</option>
-                    <option value="Tidak Aktif" @selected(request('status_rekrutmen') == 'Tidak Aktif')>Tidak aktif</option>
-                </select>
-                @if ($unitOrgOptions)
-                    <select name="unit_organisasi" class="form-select form-select-sm" aria-label="Saring unit" onchange="this.form.submit()">
-                        <option value="">Semua unit</option>
-                        <option value="-" @selected(request('unit_organisasi') === '-')>Belum ada unit</option>
-                        @foreach ($unitOrgOptions as $unitOrg)
-                            <option value="{{ $unitOrg }}" @selected(request('unit_organisasi') === $unitOrg)>{{ $unitOrg }}</option>
-                        @endforeach
-                    </select>
-                @endif
-                @include('partials.filter-tanggal', ['tanggalLabel' => 'Tgl masuk'])
-                @include('partials.filter-tanggal', ['tanggalLabel' => 'Habis kontrak', 'tanggalNama' => 'kontrak'])
-                @include('partials.urut', ['urutForm' => 'filterPegawaiForm'])
-
-                {{-- Filter dari klik grafik dashboard: tetap terbawa saat mencari, bisa dilepas satu per satu. --}}
+            <x-filter-bar :filter="$filter" search-id="searchInput" :count="$pegawais->total()" unit="pegawai">
+                {{-- Filter dari klik grafik dashboard: bisa dilepas satu per satu (nilainya tetap terbawa saat mencari). --}}
                 @if ($saringanDashboard)
-                    <x-slot:hidden>
-                        @foreach (array_keys($saringanDashboard) as $kunci)
-                            <input type="hidden" name="{{ $kunci }}" value="{{ request($kunci) }}">
-                        @endforeach
-                    </x-slot:hidden>
                     <x-slot:chips>
                         <span class="hr-filter-bar-jumlah align-self-center"><i class="bi bi-funnel me-1" aria-hidden="true"></i>Dari dashboard:</span>
                         @foreach ($saringanDashboard as $kunci => $nilai)
@@ -163,7 +130,7 @@
                         {{ $adaFilter ? 'Coba kata kunci lain atau reset filter untuk melihat semua pegawai.' : 'Tambahkan pegawai pertama untuk mulai mengelola data kepegawaian.' }}
                         <x-slot:action>
                             @if ($adaFilter)
-                                <x-button :href="route('admin.pegawai.index')" variant="secondary" icon="bi-x-circle">Reset filter</x-button>
+                                <x-button :href="$reset" variant="secondary" icon="bi-x-circle">Reset filter</x-button>
                             @else
                                 @can('pegawai.create')<x-button :href="route('admin.pegawai.create')" icon="bi-person-plus">Tambah Pegawai</x-button>@endcan
                             @endif

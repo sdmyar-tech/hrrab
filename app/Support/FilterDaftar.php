@@ -38,6 +38,9 @@ final class FilterDaftar
     /** @var list<string> parameter lain yang ikut terbawa saat kirim & reset (mis. bidang, tab) */
     private array $pertahankan = [];
 
+    /** @var list<string> parameter yang ikut terkirim bersama form tetapi DIBUANG saat Reset (mis. filter dari grafik dashboard) */
+    private array $hanyaKirim = [];
+
     /** @var array{urutOpsi: array<string,string>, urutAktif: string}|null */
     private ?array $urut = null;
 
@@ -72,15 +75,23 @@ final class FilterDaftar
      * Filter Bagian (parameter `bagian`). $kolom = kolom bagian pada tabel utama, atau Closure($query, $nilai) bila lewat relasi.
      * Opsi mengikuti lingkup pengguna (kepala bagian hanya bagian yang dipimpin).
      */
-    public function bagian(string|Closure $kolom = 'unit_kerja', string $label = 'Bagian'): self
+    public function bagian(string|Closure $kolom = 'unit_kerja', string $label = 'Bagian', string $nama = 'bagian'): self
     {
-        return $this->pilihan('bagian', $label, array_combine(self::daftarBagian(), self::daftarBagian()), $kolom instanceof Closure ? $kolom : null, $kolom instanceof Closure ? null : $kolom);
+        return $this->pilihan($nama, $label, array_combine(self::daftarBagian(), self::daftarBagian()), $kolom instanceof Closure ? $kolom : null, $kolom instanceof Closure ? null : $kolom);
     }
 
     /** Rentang tanggal: nama 'tanggal' → tanggal_dari/tanggal_sampai; nama lain → {nama}_dari/{nama}_sampai. */
     public function rentangTanggal(string $kolom, string $label, string $nama = 'tanggal'): self
     {
         $this->kontrol[] = ['tipe' => 'tanggal', 'nama' => $nama, 'label' => $label, 'kolom' => $kolom];
+
+        return $this;
+    }
+
+    /** Rentang tanggal pada kolom di RELASI (mis. kepegawaian.tanggal_masuk): hanya yang punya relasi & tanggal dalam rentang. */
+    public function rentangRelasi(string $relasi, string $kolom, string $label, string $nama = 'tanggal'): self
+    {
+        $this->kontrol[] = ['tipe' => 'tanggal', 'nama' => $nama, 'label' => $label, 'kolom' => $kolom, 'relasi' => $relasi];
 
         return $this;
     }
@@ -104,9 +115,12 @@ final class FilterDaftar
     }
 
     /** Parameter URL lain yang harus ikut terbawa (hidden) dan tidak hilang saat Reset. */
-    public function pertahankan(array $nama): self
+    public function pertahankan(array $nama, bool $saatReset = true): self
     {
         $this->pertahankan = array_values(array_unique([...$this->pertahankan, ...$nama]));
+        if (! $saatReset) {
+            $this->hanyaKirim = array_values(array_unique([...$this->hanyaKirim, ...$nama]));
+        }
 
         return $this;
     }
@@ -133,6 +147,10 @@ final class FilterDaftar
             } elseif ($k['tipe'] === 'bulan') {
                 $awal = $this->bulanDipilih($k['nama']);
                 $query->whereBetween($k['kolom'], [$awal->toDateString(), $awal->copy()->endOfMonth()->toDateString()]);
+            } elseif (isset($k['relasi'])) {
+                if ($this->tanggalAktif($k['nama'])) {
+                    $query->whereHas($k['relasi'], fn ($q) => FilterTanggal::terapkanNama($q, $k['kolom'], $this->request, $k['nama']));
+                }
             } else {
                 FilterTanggal::terapkanNama($query, $k['kolom'], $this->request, $k['nama']);
             }
@@ -175,7 +193,7 @@ final class FilterDaftar
     /** Alamat halaman ini tanpa filter (parameter yang dipertahankan & per_page tetap). */
     public function urlReset(): string
     {
-        $tetap = array_filter($this->request->only([...$this->pertahankan, 'per_page']), fn ($v) => $v !== null && $v !== '');
+        $tetap = array_filter($this->request->only([...array_diff($this->pertahankan, $this->hanyaKirim), 'per_page']), fn ($v) => $v !== null && $v !== '');
 
         return $this->request->url() . ($tetap ? '?' . http_build_query($tetap) : '');
     }

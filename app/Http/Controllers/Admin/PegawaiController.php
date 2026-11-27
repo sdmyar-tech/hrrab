@@ -13,7 +13,7 @@ use App\Models\UnitOrganisasi;
 use App\Models\User;
 use App\Support\EksporPegawai;
 use App\Support\ExcelExporter;
-use App\Support\FilterTanggal;
+use App\Support\FilterDaftar;
 use App\Support\Izin;
 use App\Support\KelompokPegawai;
 use App\Support\PegawaiKeluar;
@@ -44,7 +44,15 @@ class PegawaiController extends Controller
 
     public function index(Request $request): View
     {
-        $query = $this->filteredQuery($request, $saringanDashboard);
+        // Pilihan unit hanya yang terlihat oleh pengguna ini (kepala bagian: unit pegawai di bagian yang dipimpin).
+        $lingkup = $this->lingkupUnit();
+        $unitOrgOptions = $lingkup === null ? UnitOrganisasi::daftar()
+            : DB::table('kepegawaians')->whereIn('data_pegawai_id', $this->dasar()->select('data_pegawais.id'))
+                ->whereNotNull('unit_organisasi')->distinct()->orderBy('unit_organisasi')->pluck('unit_organisasi')->all();
+
+        $filter = $this->filter($request, $unitOrgOptions);
+        $query = $filter->terapkan($this->dasar());
+        $saringanDashboard = KelompokPegawai::terapkan($query, $request->query());
 
         $kepeg = fn (string $kolom) => "(select {$kolom} from kepegawaians where kepegawaians.data_pegawai_id = data_pegawais.id limit 1)";
         $urut = Urutan::terapkan($query, [
@@ -55,16 +63,10 @@ class PegawaiController extends Controller
             ...Urutan::abjad('unit', 'Bagian', $kepeg('unit_kerja')),
             ...Urutan::tanggal('diperbarui', 'Diperbarui', 'data_pegawais.updated_at'),
         ]);
-        $pegawais = $query->paginate(15)->withQueryString();
+        $filter->urut($urut);
+        $pegawais = $filter->paginasi($query);
 
-        // Pilihan saringan hanya bagian/unit yang memang terlihat oleh pengguna ini (kepala bagian: bagian yang dipimpin).
-        $lingkup = $this->lingkupUnit();
-        $unitKerjaOptions = $lingkup ?? config('kepegawaian.unit_kerja');
-        $unitOrgOptions = $lingkup === null ? UnitOrganisasi::daftar()
-            : DB::table('kepegawaians')->whereIn('data_pegawai_id', $this->filteredQuery(new Request)->select('data_pegawais.id'))
-                ->whereNotNull('unit_organisasi')->distinct()->orderBy('unit_organisasi')->pluck('unit_organisasi')->all();
-
-        return view('admin.pegawai.index', compact('pegawais', 'unitKerjaOptions', 'unitOrgOptions', 'saringanDashboard') + $urut);
+        return view('admin.pegawai.index', compact('pegawais', 'filter', 'saringanDashboard') + $urut);
     }
 
     /** Bagian yang boleh dilihat di Data Pegawai: kepala bagian = bagian yang dipimpin; selain itu null (semua bagian). */
@@ -134,7 +136,40 @@ class PegawaiController extends Controller
         return ExcelExporter::downloadMultiSheet(ExcelExporter::namaFile('pegawai-' . str($p->nama_lengkap)->slug()), EksporPegawai::lembar($p));
     }
 
-    private function filteredQuery(Request $request, ?array &$saringan = null)
+    /**
+     * Definisi filter halaman ini (dipakai daftar & ekspor). Nama parameter lama dipertahankan (unit_kerja, unit_organisasi,
+     * status_rekrutmen) karena dipakai tautan dashboard. $opsiUnit: pilihan unit (daftar memberi yang sudah disempitkan menurut lingkup).
+     */
+    private function filter(Request $request, ?array $opsiUnit = null): FilterDaftar
+    {
+        $opsiUnit ??= UnitOrganisasi::daftar();
+        $filter = FilterDaftar::untuk($request)
+            ->cari(['nama_lengkap', 'nip', 'email', 'kepegawaian.jabatan'], 'Cari pegawai, contoh: Siti atau 115010920001', 'Cari pegawai menurut nama, NIP, email, atau jabatan');
+
+        // Satu bagian saja (mis. kepala satu bagian) tidak perlu disaring. Bertugas di bagian itu atau bagian kepegawaiannya.
+        if (count(FilterDaftar::daftarBagian()) > 1) {
+            $filter->bagian(fn ($q, $v) => $q->where(fn ($w) => $w->whereHas('penugasanAktif', fn ($p) => $p->where('unit_kerja', $v))
+                ->orWhereHas('kepegawaian', fn ($k) => $k->where('unit_kerja', $v))), 'Bagian', 'unit_kerja');
+        }
+
+        $filter->pilihan('status_rekrutmen', 'Status', ['Aktif' => 'Aktif', 'Tidak Aktif' => 'Tidak aktif'],
+            fn ($q, $v) => $q->whereHas('kepegawaian', fn ($k) => $k->where('status_rekrutmen', $v)));
+
+        if ($opsiUnit) {
+            $filter->pilihan('unit_organisasi', 'Unit', ['-' => 'Belum ada unit'] + array_combine($opsiUnit, $opsiUnit),
+                fn ($q, $v) => $q->whereHas('kepegawaian', fn ($k) => $v === '-' ? $k->whereNull('unit_organisasi') : $k->where('unit_organisasi', $v)));
+        }
+
+        return $filter
+            // Tanggal masuk & habis kontrak ada di tabel kepegawaian (pegawai tanpa tanggal kontrak/tetap tidak ikut rentang kontrak).
+            ->rentangRelasi('kepegawaian', 'tanggal_masuk', 'Tgl masuk')
+            ->rentangRelasi('kepegawaian', 'tanggal_habis_kontrak', 'Habis kontrak', 'kontrak')
+            // Filter dari grafik dashboard ikut terkirim saat mencari, tetapi dibuang saat Reset.
+            ->pertahankan(array_keys(KelompokPegawai::LABEL), false);
+    }
+
+    /** Query dasar: pegawai dalam lingkup pengguna, belum disaring. */
+    private function dasar()
     {
         $query = DataPegawai::with(['kepegawaian', 'kontakDarurat', 'bpjs', 'dokumen', 'penugasanAktif']);
 
@@ -149,43 +184,12 @@ class PegawaiController extends Controller
                 ->orWhereHas('kepegawaian', fn ($q) => $q->whereIn('unit_kerja', $units)));
         }
 
-        if ($search = $request->query('q')) {
-            $query->where(function ($q) use ($search) {
-                $q->where('nama_lengkap', 'like', "%{$search}%")
-                    ->orWhere('nip', 'like', "%{$search}%")
-                    ->orWhere('email', 'like', "%{$search}%")
-                    ->orWhereHas('kepegawaian', function ($q) use ($search) {
-                        $q->where('jabatan', 'like', "%{$search}%");
-                    });
-            });
-        }
+        return $query;
+    }
 
-        // Saring bagian (bagian di luar lingkup pengguna diabaikan): bertugas di bagian itu atau bagian kepegawaiannya.
-        $unitKerja = $request->query('unit_kerja');
-        if ($unitKerja && (($lingkup = $this->lingkupUnit()) === null || in_array($unitKerja, $lingkup, true))) {
-            $query->where(fn ($w) => $w->whereHas('penugasanAktif', fn ($q) => $q->where('unit_kerja', $unitKerja))
-                ->orWhereHas('kepegawaian', fn ($q) => $q->where('unit_kerja', $unitKerja)));
-        }
-
-        if ($unitOrg = $request->query('unit_organisasi')) {
-            $query->whereHas('kepegawaian', fn ($q) => $unitOrg === '-' ? $q->whereNull('unit_organisasi') : $q->where('unit_organisasi', $unitOrg));
-        }
-
-        if ($status = $request->query('status_rekrutmen')) {
-            $query->whereHas('kepegawaian', function ($q) use ($status) {
-                $q->where('status_rekrutmen', $status);
-            });
-        }
-
-        // Rentang tanggal masuk (kepegawaian.tanggal_masuk).
-        if (FilterTanggal::aktif($request)) {
-            $query->whereHas('kepegawaian', fn ($q) => FilterTanggal::terapkan($q, 'tanggal_masuk', $request));
-        }
-
-        // Rentang tanggal habis kontrak (kontrak_dari / kontrak_sampai); pegawai tanpa tanggal (tetap) tidak ikut.
-        if ($request->filled('kontrak_dari') || $request->filled('kontrak_sampai')) {
-            $query->whereHas('kepegawaian', fn ($q) => FilterTanggal::terapkanNama($q, 'tanggal_habis_kontrak', $request, 'kontrak'));
-        }
+    private function filteredQuery(Request $request, ?array &$saringan = null, ?array $opsiUnit = null)
+    {
+        $query = $this->filter($request, $opsiUnit)->terapkan($this->dasar());
 
         // Filter dari grafik dashboard (status kerja, jenis kelamin, masa kerja, usia, pendidikan, area, bulan masuk/keluar, kontrak).
         $saringan = KelompokPegawai::terapkan($query, $request->query());
