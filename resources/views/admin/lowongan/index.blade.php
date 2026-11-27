@@ -6,7 +6,8 @@
 @php
     $pengguna = auth()->user();
     $isAdmin = $pengguna->can('sistem.editor_data'); // tautan Editor Data
-    $adaFilter = request()->hasAny(['q', 'status', 'tanggal_dari', 'tanggal_sampai']);
+    $adaFilter = $filter->adaFilter();
+    $reset = $filter->urlReset();
     $statusAktif = (string) request('status');
     $param = request()->except(['status', 'page']);
     // Label, warna (hijau dibuka · merah ditutup · abu draf), dan ikon per status lowongan.
@@ -46,18 +47,7 @@
         </section>
 
         <x-card :padding="false" aria-label="Daftar lowongan">
-            <x-filter-bar :action="route('admin.lowongan.index')" id="filterLowonganForm"
-                search="Cari lowongan, contoh: Guru Matematika" search-label="Cari lowongan menurut judul, jabatan, atau bagian"
-                :count="$lowongans->total()" unit="lowongan" :filtered="$adaFilter" :reset="route('admin.lowongan.index')">
-                <select name="status" class="form-select form-select-sm" aria-label="Saring status lowongan" onchange="this.form.submit()">
-                    <option value="">Semua status</option>
-                    @foreach ($statusInfo as $nilai => [$labelOpsi])
-                        <option value="{{ $nilai }}" @selected($statusAktif === $nilai)>{{ $labelOpsi }}</option>
-                    @endforeach
-                </select>
-                @include('partials.filter-tanggal', ['tanggalLabel' => 'Tutup'])
-                @include('partials.urut', ['urutForm' => 'filterLowonganForm'])
-            </x-filter-bar>
+            <x-filter-bar :filter="$filter" :count="$lowongans->total()" unit="lowongan" />
 
             <x-table caption="Daftar lowongan" id="tabelLowongan" sticky striped scroll>
                 <x-slot:head>
@@ -178,7 +168,7 @@
                         {{ $adaFilter ? 'Coba kata kunci lain atau reset filter untuk melihat semua lowongan.' : 'Lowongan terbit otomatis dari pengajuan formasi yang disetujui, atau buat sendiri.' }}
                         <x-slot:action>
                             @if ($adaFilter)
-                                <x-button :href="route('admin.lowongan.index')" variant="secondary" icon="bi-x-circle">Reset filter</x-button>
+                                <x-button :href="$reset" variant="secondary" icon="bi-x-circle">Reset filter</x-button>
                             @else
                                 <x-button :href="route('admin.lowongan.create')" icon="bi-plus-lg">Buat Lowongan</x-button>
                             @endif

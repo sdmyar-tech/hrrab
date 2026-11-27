@@ -8,7 +8,7 @@ use App\Models\Lamaran;
 use App\Models\Lowongan;
 use App\Models\User;
 use App\Support\ExcelExporter;
-use App\Support\FilterTanggal;
+use App\Support\FilterDaftar;
 use App\Support\Izin;
 use App\Support\RekrutmenAccess;
 use App\Support\Urutan;
@@ -30,14 +30,16 @@ class LowonganController extends Controller
 
         Lowongan::tutupYangKedaluwarsa();
 
-        $query = $this->filteredQuery($request, $user);
+        $filter = $this->filter($request);
+        $query = $filter->terapkan($this->dasar($user));
         $urut = Urutan::terapkan($query, [
             ...Urutan::tanggal('dibuat', 'Dibuat', 'lowongans.created_at'),
             ...Urutan::tanggal('tutup', 'Tanggal tutup', 'lowongans.tanggal_tutup'),
             ...Urutan::abjad('judul', 'Judul', 'lowongans.judul'),
             ...Urutan::abjad('unit', 'Bagian', 'lowongans.unit_kerja'),
         ]);
-        $lowongans = $query->paginate(15)->withQueryString();
+        $filter->urut($urut);
+        $lowongans = $filter->paginasi($query);
 
         // Kartu angka (baca-saja): saringan yang sama tanpa status; kolom hitungan pelamar (withCount) dibuang dulu.
         $dasar = $this->filteredQuery($request->duplicate($request->except('status')), $user)
@@ -52,7 +54,7 @@ class LowonganController extends Controller
             'pelamar' => Lamaran::whereIn('lowongan_id', (clone $dasar)->select('lowongans.id'))->count(),
         ];
 
-        return view('admin.lowongan.index', compact('lowongans', 'hitungStatus') + $urut);
+        return view('admin.lowongan.index', compact('lowongans', 'hitungStatus', 'filter') + $urut);
     }
 
     public function export(Request $request): BinaryFileResponse
@@ -80,27 +82,30 @@ class LowonganController extends Controller
         ], $rows, 'Lowongan');
     }
 
-    private function filteredQuery(Request $request, User $user)
+    /** Definisi filter halaman ini (dipakai daftar & ekspor). */
+    private function filter(Request $request): FilterDaftar
+    {
+        return FilterDaftar::untuk($request)
+            ->cari(['judul', 'jabatan', 'unit_kerja'], 'Cari lowongan, contoh: Guru Matematika', 'Cari lowongan menurut judul, jabatan, atau bagian')
+            ->pilihan('status', 'Status', [
+                Lowongan::STATUS_DRAFT => 'Draf', Lowongan::STATUS_DIPUBLIKASIKAN => 'Dipublikasikan', Lowongan::STATUS_DITUTUP => 'Ditutup',
+            ])
+            ->bagian('unit_kerja')
+            ->rentangTanggal('tanggal_tutup', 'Tutup');
+    }
+
+    /** Query dasar: lowongan dalam lingkup pengguna, belum disaring. */
+    private function dasar(User $user)
     {
         $query = Lowongan::with('pengajuanFormasi')->withCount('lamarans');
         RekrutmenAccess::scopeUnitKerja($query, $user);
 
-        if ($search = $request->query('q')) {
-            $query->where(function ($q) use ($search) {
-                $q->where('judul', 'like', "%{$search}%")
-                    ->orWhere('jabatan', 'like', "%{$search}%")
-                    ->orWhere('unit_kerja', 'like', "%{$search}%");
-            });
-        }
-
-        if ($request->filled('status')) {
-            $query->where('status', $request->string('status'));
-        }
-
-        // Rentang tanggal tutup lowongan.
-        FilterTanggal::terapkan($query, 'tanggal_tutup', $request);
-
         return $query;
+    }
+
+    private function filteredQuery(Request $request, User $user)
+    {
+        return $this->filter($request)->terapkan($this->dasar($user));
     }
 
     public function create(): View
