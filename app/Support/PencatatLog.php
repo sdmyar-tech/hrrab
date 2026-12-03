@@ -87,6 +87,7 @@ class PencatatLog
         'admin.lamaran.internal.store' => ['tambah', 'Rekrutmen', 'Menambah kandidat jalur langsung'],
         'admin.lamaran.verifikasi.terima' => ['setujui', 'Rekrutmen', 'Memverifikasi lamaran'],
         'admin.lamaran.verifikasi.tolak' => ['tolak', 'Rekrutmen', 'Menolak lamaran saat verifikasi'],
+        'admin.lamaran.pemberitahuan.kirim-ulang' => ['kirim', 'Rekrutmen', 'Mengirim ulang pemberitahuan hasil verifikasi ke pelamar'],
         'admin.lamaran.interview.store' => ['tambah', 'Rekrutmen', 'Menjadwalkan interview'],
         'admin.lamaran.interview.update' => ['ubah', 'Rekrutmen', 'Mengubah jadwal interview'],
         'admin.lamaran.interview.hasil' => ['ubah', 'Rekrutmen', 'Mengisi hasil interview'],

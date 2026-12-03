@@ -1117,6 +1117,8 @@
                                     </a>
                                 </div>
                             </section>
+
+                            @include('admin.lamaran._pemberitahuan')
                         @endif
                     </x-card>
 

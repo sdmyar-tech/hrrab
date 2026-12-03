@@ -19,6 +19,8 @@ use App\Support\Kalender;
 use App\Support\Notifikasi;
 use App\Support\OnboardingFlow;
 use App\Support\PenugasanService;
+use App\Models\PemberitahuanLamaran;
+use App\Support\PemberitahuanPelamar;
 use App\Support\RekrutmenAccess;
 use App\Support\Urutan;
 use Carbon\Carbon;
@@ -212,7 +214,22 @@ class LamaranController extends Controller
             'diverifikasi_pada' => now(),
         ]);
 
-        return redirect()->back()->with('success', 'Data pelamar diverifikasi. Silakan jadwalkan Interview 1.');
+        $hasil = PemberitahuanPelamar::kirim($lamaran, PemberitahuanLamaran::JENIS_DITERIMA, Auth::user());
+
+        return redirect()->back()->with('success', 'Data pelamar diverifikasi. Silakan jadwalkan Interview 1. ' . PemberitahuanPelamar::ringkasan($hasil));
+    }
+
+    /** Kirim ulang pemberitahuan hasil verifikasi berkas (email + WhatsApp otomatis) bila sebelumnya gagal / belum terkirim. */
+    public function pemberitahuanKirimUlang(Lamaran $lamaran): RedirectResponse
+    {
+        $this->authorizeReview();
+
+        $jenis = PemberitahuanPelamar::jenisSaatIni($lamaran);
+        if ($jenis === null) {
+            return redirect()->back()->with('error', 'Verifikasi berkas belum diputuskan, jadi belum ada pemberitahuan untuk dikirim.');
+        }
+
+        return redirect()->back()->with('success', PemberitahuanPelamar::ringkasan(PemberitahuanPelamar::kirim($lamaran, $jenis, Auth::user())));
     }
 
     public function verifikasiTolak(Request $request, Lamaran $lamaran): RedirectResponse
@@ -240,7 +257,9 @@ class LamaranController extends Controller
             'diputuskan_pada' => now(),
         ]);
 
-        return redirect()->back()->with('success', 'Lamaran ditolak pada tahap verifikasi. Pelamar kembali ke mode Guest dan bisa melamar ulang.');
+        $hasil = PemberitahuanPelamar::kirim($lamaran->refresh(), PemberitahuanLamaran::JENIS_DITOLAK, Auth::user());
+
+        return redirect()->back()->with('success', 'Lamaran ditolak pada tahap verifikasi. Pelamar kembali ke mode Guest dan bisa melamar ulang. ' . PemberitahuanPelamar::ringkasan($hasil));
     }
 
     public function interviewStore(Request $request, Lamaran $lamaran): RedirectResponse

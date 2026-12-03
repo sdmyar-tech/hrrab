@@ -35,6 +35,13 @@ return [
         ],
     ],
 
+    // Gateway WhatsApp (Fonnte, https://fonnte.com) untuk pemberitahuan ke pelamar. Tanpa token: pesan tidak dikirim otomatis,
+    // admin memakai tombol "Kirim lewat WhatsApp" (membuka WhatsApp dengan pesan terisi).
+    'whatsapp' => [
+        'token' => env('FONNTE_TOKEN'),
+        'url' => env('FONNTE_URL', 'https://api.fonnte.com/send'),
+    ],
+
     // Daftar/masuk pelamar lewat Google (Laravel Socialite). Tombol hanya tampil bila client_id diisi.
     'google' => [
         'client_id' => env('GOOGLE_CLIENT_ID'),

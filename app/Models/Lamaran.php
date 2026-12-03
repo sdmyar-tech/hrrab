@@ -149,6 +149,11 @@ class Lamaran extends Model
         return $this->belongsTo(User::class, 'diputuskan_oleh');
     }
 
+    public function pemberitahuans(): HasMany
+    {
+        return $this->hasMany(PemberitahuanLamaran::class)->latest('id');
+    }
+
     public function interviewJadwals(): HasMany
     {
         return $this->hasMany(InterviewJadwal::class);
