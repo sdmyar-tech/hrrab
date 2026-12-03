@@ -8,17 +8,25 @@ use App\Models\Penugasan;
 use App\Models\User;
 use Illuminate\Support\Collection;
 
-/** Alur interview rekrutmen — minimal 2 interview Lulus. */
+/**
+ * Alur interview rekrutmen. Tahap (Interview 1–9) dan interviewer DIATUR saat menjadwalkan — tidak ada urutan atau jadwal
+ * yang dibuat otomatis. Sistem hanya memberi SARAN awal (tahap berikutnya; Kepala SDM untuk Interview 1, kepala bagian
+ * tujuan untuk Interview 2) yang boleh diganti. Satu lamaran satu jadwal berjalan; Tidak Lulus menolak lamaran.
+ */
 class InterviewFlow
 {
-    public const MIN_LULUS = 2;
+    /** Jumlah interview Lulus minimal untuk "Konfirmasi Interview Selesai" (config hrrab.rekrutmen.min_interview_lulus). */
+    public static function minLulus(): int
+    {
+        return max(1, (int) config('hrrab.rekrutmen.min_interview_lulus', 1));
+    }
 
     public static function interviewerTahap1(): ?User
     {
         return User::where('role', User::ROLE_KEPALA_SDM)->orderBy('id')->first();
     }
 
-    /** Interviewer tahap 2: kepala unit tujuan. */
+    /** Kepala unit tujuan (saran interviewer; juga pilihan "Kepala Bagian tujuan" pada jadwal massal). */
     public static function interviewerTahap2(Lamaran $lamaran): ?User
     {
         $unit = $lamaran->unitKerjaTujuan();
@@ -46,39 +54,49 @@ class InterviewFlow
             ?? User::gmKepalaTanpaPegawai($unit)->orderBy('id')->first(); // GM tanpa Data Pegawai yang memimpin unit
     }
 
-    /** Tahap wajib yang perlu dijadwalkan berikutnya. */
+    /** Saran nomor tahap berikutnya (tahap terbesar yang pernah dijadwalkan + 1); null bila belum boleh menjadwalkan. */
     public static function tahapBerikutnya(Lamaran $lamaran): ?int
     {
-        if (! self::bolehJadwalkan($lamaran)) {
+        if (! self::bisaJadwalkan($lamaran)) {
             return null;
         }
+        $terakhir = (int) $lamaran->interviewJadwals->where('status', '!=', InterviewJadwal::STATUS_DIBATALKAN)->max('tahap_interview');
 
-        if (! self::tahapLulus($lamaran, InterviewJadwal::TAHAP_KEPALA_SDM)) {
-            return InterviewJadwal::TAHAP_KEPALA_SDM;
-        }
-
-        if (! self::tahapLulus($lamaran, InterviewJadwal::TAHAP_KEPALA_BAGIAN) && self::interviewerTahap2($lamaran)) {
-            return InterviewJadwal::TAHAP_KEPALA_BAGIAN;
-        }
-
-        return null;
+        return min(InterviewJadwal::TAHAP_MAKS, $terakhir + 1);
     }
 
-    /** Interview Lanjutan bisa ditambah setelah Interview 1 Lulus & tidak ada tahap wajib yang menunggu dijadwalkan. */
-    public static function bisaTambahLanjutan(Lamaran $lamaran): bool
+    /** Saran interviewer untuk suatu tahap (hanya saran; pilihan akhir ada pada penjadwal). */
+    public static function interviewerUntukTahap(Lamaran $lamaran, int $tahap): ?User
     {
-        return self::bolehJadwalkan($lamaran)
-            && self::tahapLulus($lamaran, InterviewJadwal::TAHAP_KEPALA_SDM)
-            && self::tahapBerikutnya($lamaran) === null;
+        return match ($tahap) {
+            1 => self::interviewerTahap1(),
+            2 => self::interviewerTahap2($lamaran),
+            default => null,
+        };
     }
 
-    /** Pilihan interviewer Interview Lanjutan: Kepala SDM, GM & Kepala Bagian — kecuali kandidat sendiri. */
-    public static function opsiInterviewerLanjutan(Lamaran $lamaran): Collection
+    /** Pilihan interviewer: Kepala SDM, GM & Kepala Bagian — kecuali kandidat sendiri. Admin: semua akun internal. */
+    public static function opsiInterviewer(Lamaran $lamaran, ?User $pengguna = null): Collection
     {
+        if ($pengguna?->can(Izin::OVERRIDE)) {
+            return self::opsiInterviewerAdmin();
+        }
+
         return User::whereIn('role', [User::ROLE_KEPALA_SDM, User::ROLE_GM, User::ROLE_KEPALA_BAGIAN])
             ->when($lamaran->data_pegawai_id, fn ($q) => $q->where(fn ($w) => $w->whereNull('data_pegawai_id')->orWhere('data_pegawai_id', '!=', $lamaran->data_pegawai_id)))
             ->orderByRaw("FIELD(role, 'kepala_sdm', 'gm', 'kepala_bagian')")->orderBy('name')
             ->get(['id', 'name', 'role']);
+    }
+
+    /** Pilihan interviewer untuk jadwal massal (banyak lamaran): Kepala SDM, GM & Kepala Bagian (Admin: semua akun internal). */
+    public static function opsiInterviewerMassal(?User $pengguna = null): Collection
+    {
+        if ($pengguna?->can(Izin::OVERRIDE)) {
+            return self::opsiInterviewerAdmin();
+        }
+
+        return User::whereIn('role', [User::ROLE_KEPALA_SDM, User::ROLE_GM, User::ROLE_KEPALA_BAGIAN])
+            ->orderByRaw("FIELD(role, 'kepala_sdm', 'gm', 'kepala_bagian')")->orderBy('name')->get(['id', 'name', 'role']);
     }
 
     public static function jumlahLulus(Lamaran $lamaran): int
@@ -86,23 +104,14 @@ class InterviewFlow
         return $lamaran->interviewJadwals->where('hasil_status', InterviewJadwal::HASIL_LULUS)->count();
     }
 
-    /** Tombol "Konfirmasi Interview Selesai". */
+    /** Tombol "Konfirmasi Interview Selesai": cukup minimal N interview Lulus (tahap mana pun) & tidak ada jadwal berjalan. */
     public static function bisaKonfirmasiSelesai(Lamaran $lamaran): bool
     {
-        return self::bolehJadwalkan($lamaran)
-            && self::tahapLulus($lamaran, InterviewJadwal::TAHAP_KEPALA_SDM)
-            && self::jumlahLulus($lamaran) >= self::MIN_LULUS;
-    }
-
-    public static function interviewerUntukTahap(Lamaran $lamaran, int $tahap): ?User
-    {
-        return $tahap === InterviewJadwal::TAHAP_KEPALA_BAGIAN
-            ? self::interviewerTahap2($lamaran)
-            : self::interviewerTahap1();
+        return self::bisaJadwalkan($lamaran) && self::jumlahLulus($lamaran) >= self::minLulus();
     }
 
     /** Masih tahap interview, tidak ada jadwal berjalan, dan interview terakhir bukan Tidak Lulus. */
-    private static function bolehJadwalkan(Lamaran $lamaran): bool
+    public static function bisaJadwalkan(Lamaran $lamaran): bool
     {
         $jadwals = $lamaran->interviewJadwals;
         $terakhir = $jadwals->where('status', InterviewJadwal::STATUS_SELESAI)->sortBy('id')->last();
@@ -113,9 +122,19 @@ class InterviewFlow
             && $terakhir?->hasil_status !== InterviewJadwal::HASIL_TIDAK_LULUS;
     }
 
-    private static function tahapLulus(Lamaran $lamaran, int $tahap): bool
+    /** Alasan lamaran belum bisa dijadwalkan (untuk laporan jadwal massal); null bila bisa. */
+    public static function alasanTidakBisaJadwalkan(Lamaran $lamaran): ?string
     {
-        return $lamaran->interviewJadwals->contains(fn ($j) => $j->tahap_interview === $tahap && $j->hasil_status === InterviewJadwal::HASIL_LULUS);
+        $jadwals = $lamaran->interviewJadwals;
+        $terakhir = $jadwals->where('status', InterviewJadwal::STATUS_SELESAI)->sortBy('id')->last();
+
+        return match (true) {
+            ! $lamaran->isProses() => 'lamaran tidak sedang diproses',
+            $lamaran->tahap !== Lamaran::TAHAP_INTERVIEW => 'belum/sudah lewat tahap interview',
+            $jadwals->contains(fn ($j) => $j->isTerjadwal()) => 'masih ada interview yang terjadwal',
+            $terakhir?->hasil_status === InterviewJadwal::HASIL_TIDAK_LULUS => 'interview terakhir tidak lulus',
+            default => null,
+        };
     }
 
     /** Jadwal (tanggal/jam/lokasi/catatan) boleh diubah selama interview belum selesai. Admin: kapan saja. */

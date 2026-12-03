@@ -34,6 +34,12 @@ return [
         'data' => 1825,   // tambah, ubah, hapus, setujui, tolak, kirim, dll.
     ],
 
+    // Rekrutmen: tahap & interviewer interview diatur bebas saat menjadwalkan. Konfirmasi "Interview Selesai" butuh minimal
+    // sekian interview Lulus (ubah lewat MIN_INTERVIEW_LULUS di .env, mis. 2 bila setiap pelamar wajib dua kali interview).
+    'rekrutmen' => [
+        'min_interview_lulus' => max(1, (int) env('MIN_INTERVIEW_LULUS', 1)),
+    ],
+
     // Absensi (mesin fingerprint, import file flashdisk).
     'absensi' => [
         'toleransi_menit' => 15,      // batas On Time bawaan (bisa diubah per pegawai)

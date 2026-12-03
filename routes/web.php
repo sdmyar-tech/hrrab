@@ -373,6 +373,7 @@ Route::middleware(['auth', 'nocache'])->group(function () {
             Route::get('/{lamaran}', [AdminLamaranController::class, 'show'])->name('show');
             Route::post('/{lamaran}/verifikasi/terima', [AdminLamaranController::class, 'verifikasiTerima'])->name('verifikasi.terima');
             Route::post('/{lamaran}/verifikasi/tolak', [AdminLamaranController::class, 'verifikasiTolak'])->name('verifikasi.tolak');
+            Route::post('/interview-massal', [AdminLamaranController::class, 'interviewMassal'])->name('interview.massal');
             Route::post('/{lamaran}/pemberitahuan/kirim-ulang', [AdminLamaranController::class, 'pemberitahuanKirimUlang'])->name('pemberitahuan.kirim-ulang');
             Route::post('/{lamaran}/interview', [AdminLamaranController::class, 'interviewStore'])->name('interview.store');
             Route::put('/{lamaran}/interview/{interview}', [AdminLamaranController::class, 'interviewUpdate'])->name('interview.update');

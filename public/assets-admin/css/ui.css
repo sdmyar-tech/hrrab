@@ -2734,3 +2734,9 @@ thead .rl-kol-hak { z-index: 3; background: var(--admin-surface-soft); }
 .hr-peta-info.is-galat { color: var(--bs-danger, #b42318); }
 .hr-peta-aksi { display: flex; justify-content: flex-end; gap: .5rem; }
 @media (max-width: 575.98px) { .hr-peta-overlay { padding: .5rem; } .hr-peta-kotak { padding: .75rem; } }
+
+/* ---------- Jadwal interview massal (Lamaran Masuk) ---------- */
+.hr-kolom-cek { width: 2.25rem; text-align: center; vertical-align: middle; }
+.hr-bilah-pilih { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .75rem; padding: .625rem 1rem; border-top: 1px solid var(--bs-border-color, #e5e7eb); border-bottom: 1px solid var(--bs-border-color, #e5e7eb); background: var(--bs-primary-bg-subtle, #fdf2f2); }
+.hr-bilah-pilih[hidden] { display: none; }
+.hr-daftar-massal { max-height: 9.5rem; overflow: auto; margin: 0; padding: .5rem .75rem .5rem 1.75rem; border: 1px solid var(--bs-border-color, #e5e7eb); border-radius: .5rem; background: var(--bs-tertiary-bg, #f9fafb); }

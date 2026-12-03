@@ -55,6 +55,11 @@ class LamaranController extends Controller
         ]);
         $filter->urut($urut);
         $lamarans = $filter->paginasi($query);
+        $canReview = RekrutmenAccess::canReview($user);
+        // Jadwal interview massal: tandai baris yang bisa dijadwalkan (saran tahap tiap lamaran).
+        if ($canReview) {
+            $lamarans->getCollection()->load('interviewJadwals');
+        }
 
         // Kartu angka (baca-saja): saringan yang sama tanpa status.
         $perStatus = $this->filteredQuery($request->duplicate($request->except('status')), $user)->toBase()
@@ -66,7 +71,8 @@ class LamaranController extends Controller
         return view('admin.lamaran.index', [
             'lamarans' => $lamarans,
             'filter' => $filter,
-            'canReview' => RekrutmenAccess::canReview($user),
+            'canReview' => $canReview,
+            'opsiInterviewerMassal' => $canReview ? InterviewFlow::opsiInterviewerMassal($user) : collect(),
             'hitungStatus' => $hitungStatus,
             ...$urut,
         ]);
@@ -184,10 +190,11 @@ class LamaranController extends Controller
         return view('admin.lamaran.show', [
             'lamaran' => $lamaran,
             'canReview' => RekrutmenAccess::canReview($user),
+            // Tahap & interviewer diatur penjadwal; ini hanya saran awal.
             'tahapBerikutnya' => $tahapBerikutnya,
             'interviewerBerikutnya' => $tahapBerikutnya ? InterviewFlow::interviewerUntukTahap($lamaran, $tahapBerikutnya) : null,
-            'bisaTambahLanjutan' => InterviewFlow::bisaTambahLanjutan($lamaran),
-            'opsiInterviewerLanjutan' => InterviewFlow::opsiInterviewerLanjutan($lamaran),
+            'bisaJadwalkan' => InterviewFlow::bisaJadwalkan($lamaran),
+            'opsiInterviewer' => InterviewFlow::opsiInterviewer($lamaran, $user),
             'bisaKonfirmasiInterview' => InterviewFlow::bisaKonfirmasiSelesai($lamaran),
             'jumlahInterviewLulus' => InterviewFlow::jumlahLulus($lamaran),
             'pengawasOptions' => $pengawasOptions,
@@ -266,72 +273,136 @@ class LamaranController extends Controller
     {
         $this->authorizeReview();
 
-        // Form "Tambah Interview (Admin)" mengirim tahap_interview; form biasa tetap mengikuti alur normal.
-        if ($this->adminBebas() && $request->has('tahap_interview')) {
-            return $this->interviewStoreAdmin($request, $lamaran);
-        }
-
-        if ($lamaran->tahap !== Lamaran::TAHAP_INTERVIEW) {
-            return redirect()->back()->with('error', 'Lamaran belum berada di tahap interview.');
-        }
-
+        $admin = $this->adminBebas();
         $lamaran->load('lowongan', 'interviewJadwals');
-        $tahap = InterviewFlow::tahapBerikutnya($lamaran);
-        $lanjutan = ! $tahap && InterviewFlow::bisaTambahLanjutan($lamaran);
 
-        if (! $tahap && ! $lanjutan) {
-            return redirect()->back()->with('error', 'Tidak ada interview yang bisa dijadwalkan saat ini.');
+        // Tahap & interviewer dipilih penjadwal (tidak ditentukan otomatis). Admin bebas dari syarat alur lamaran.
+        if (! $admin && ! InterviewFlow::bisaJadwalkan($lamaran)) {
+            return redirect()->back()->with('error', 'Tidak ada interview yang bisa dijadwalkan saat ini: ' . (InterviewFlow::alasanTidakBisaJadwalkan($lamaran) ?? 'lamaran belum siap') . '.');
         }
 
         $validated = $request->validate([
-            'interviewer_id' => [$lanjutan ? 'required' : 'prohibited', Rule::in(InterviewFlow::opsiInterviewerLanjutan($lamaran)->pluck('id'))],
+            'tahap_interview' => ['required', 'integer', 'between:1,' . InterviewJadwal::TAHAP_MAKS],
+            'interviewer_id' => ['required', Rule::in(InterviewFlow::opsiInterviewer($lamaran, Auth::user())->pluck('id'))],
             'tanggal' => ['required', 'date', ...$this->aturanTanggal()],
             'waktu_mulai' => ['required', 'date_format:H:i', $this->aturanJamBelumLewat()],
             'waktu_selesai' => ['nullable', 'date_format:H:i', 'after:waktu_mulai'],
             'lokasi' => ['nullable', 'string', 'max:255'],
             'catatan' => ['nullable', 'string', 'max:1000'],
         ], [
-            'interviewer_id.required' => 'Pilih interviewer untuk interview lanjutan.',
+            'tahap_interview.required' => 'Pilih tahap interview.',
+            'interviewer_id.required' => 'Pilih interviewer.',
+            'interviewer_id.in' => 'Interviewer yang dipilih tidak tersedia untuk kandidat ini.',
             'waktu_selesai.after' => 'Jam selesai harus setelah jam mulai.',
             'tanggal.after_or_equal' => 'Tanggal interview tidak boleh di masa lalu.',
         ]);
 
-        $interviewer = $lanjutan
-            ? User::find($validated['interviewer_id'])
-            : InterviewFlow::interviewerUntukTahap($lamaran, $tahap);
-
-        if (! $interviewer) {
-            return redirect()->back()->with('error', 'Belum ada akun Kepala SDM untuk menjadi interviewer tahap 1.');
-        }
-
-        unset($validated['interviewer_id']);
-        $jadwal = $this->buatJadwal($lamaran, $tahap ?? InterviewJadwal::TAHAP_LANJUTAN, $interviewer, $validated);
+        $interviewer = User::findOrFail($validated['interviewer_id']);
+        $tahap = (int) $validated['tahap_interview'];
+        unset($validated['interviewer_id'], $validated['tahap_interview']);
+        $jadwal = $this->buatJadwal($lamaran, $tahap, $interviewer, $validated);
 
         return redirect()->back()->with('success', "Jadwal {$jadwal->tahapLabel()} berhasil dibuat dengan interviewer {$interviewer->name}.");
     }
 
-    /** Admin: tambah interview kapan saja, tahap & interviewer bebas (tanpa urutan tahap). */
-    private function interviewStoreAdmin(Request $request, Lamaran $lamaran): RedirectResponse
+    /**
+     * Jadwal interview untuk BANYAK pelamar sekaligus. Satu tahap, satu interviewer (atau kepala bagian tujuan tiap pelamar),
+     * satu tanggal & tempat. Jam: berurutan (tiap pelamar mendapat slot sendiri: mulai + durasi + jeda) atau bersamaan.
+     * Pelamar yang belum bisa dijadwalkan dilewati dan dilaporkan; sisanya tetap dijadwalkan.
+     */
+    public function interviewMassal(Request $request): RedirectResponse
     {
+        $this->authorizeReview();
+        /** @var User $user */
+        $user = Auth::user();
+
         $v = $request->validate([
-            'tahap_interview' => ['required', Rule::in([InterviewJadwal::TAHAP_KEPALA_SDM, InterviewJadwal::TAHAP_KEPALA_BAGIAN, InterviewJadwal::TAHAP_LANJUTAN])],
-            'interviewer_id' => ['required', Rule::in(InterviewFlow::opsiInterviewerAdmin()->pluck('id'))],
-            'tanggal' => ['required', 'date'],
-            'waktu_mulai' => ['required', 'date_format:H:i'],
+            'lamaran_ids' => ['required', 'array', 'min:1', 'max:100'],
+            'lamaran_ids.*' => ['integer', 'distinct'],
+            'tahap_interview' => ['required', 'integer', 'between:1,' . InterviewJadwal::TAHAP_MAKS],
+            'interviewer' => ['required', Rule::in(['kepala_bagian', ...InterviewFlow::opsiInterviewerMassal($user)->pluck('id')->map(fn ($i) => (string) $i)->all()])],
+            'tanggal' => ['required', 'date', ...$this->aturanTanggal()],
+            'waktu_mulai' => ['required', 'date_format:H:i', $this->aturanJamBelumLewat()],
+            'mode' => ['required', Rule::in(['berurutan', 'bersamaan'])],
+            'durasi' => ['required_if:mode,berurutan', 'nullable', 'integer', 'between:5,240'],
+            'jeda' => ['nullable', 'integer', 'between:0,120'],
             'waktu_selesai' => ['nullable', 'date_format:H:i', 'after:waktu_mulai'],
             'lokasi' => ['nullable', 'string', 'max:255'],
             'catatan' => ['nullable', 'string', 'max:1000'],
         ], [
-            'interviewer_id.required' => 'Pilih interviewer.',
+            'lamaran_ids.required' => 'Pilih minimal satu pelamar.',
+            'lamaran_ids.max' => 'Maksimal 100 pelamar sekali jadwal.',
+            'tahap_interview.required' => 'Pilih tahap interview.',
+            'interviewer.required' => 'Pilih interviewer.',
+            'interviewer.in' => 'Interviewer yang dipilih tidak tersedia.',
+            'durasi.required_if' => 'Isi durasi interview per pelamar (menit).',
+            'durasi.between' => 'Durasi per pelamar 5–240 menit.',
             'waktu_selesai.after' => 'Jam selesai harus setelah jam mulai.',
+            'tanggal.after_or_equal' => 'Tanggal interview tidak boleh di masa lalu.',
         ]);
 
-        $interviewer = User::find($v['interviewer_id']);
-        $tahap = (int) $v['tahap_interview'];
-        unset($v['interviewer_id'], $v['tahap_interview']);
-        $jadwal = $this->buatJadwal($lamaran, $tahap, $interviewer, $v);
+        // Urutan jadwal mengikuti urutan pilihan (sama dengan urutan baris di tabel).
+        $urutan = array_flip(array_map('intval', $v['lamaran_ids']));
+        $lamarans = RekrutmenAccess::scopeLamaran(Lamaran::query(), $user)->whereIn('id', array_keys($urutan))
+            ->with(['lowongan', 'interviewJadwals', 'dataPelamar', 'dataPegawai'])->get()->sortBy(fn (Lamaran $l) => $urutan[$l->id])->values();
 
-        return redirect()->back()->with('success', "{$jadwal->tahapLabel()} dijadwalkan dengan {$interviewer->name} (Mode Admin).");
+        $admin = $this->adminBebas();
+        $tahap = (int) $v['tahap_interview'];
+        $berurutan = $v['mode'] === 'berurutan';
+        $durasi = (int) ($v['durasi'] ?? 0);
+        $jeda = (int) ($v['jeda'] ?? 0);
+        $mulai = Carbon::createFromFormat('H:i', $v['waktu_mulai']);
+        $dilewati = [];
+        $layak = [];
+
+        foreach ($lamarans as $l) {
+            $interviewer = $v['interviewer'] === 'kepala_bagian' ? InterviewFlow::interviewerTahap2($l) : User::find((int) $v['interviewer']);
+            $alasan = match (true) {
+                ! $admin && InterviewFlow::alasanTidakBisaJadwalkan($l) !== null => InterviewFlow::alasanTidakBisaJadwalkan($l),
+                ! $interviewer => 'bagian tujuan belum punya kepala bagian/GM',
+                $l->data_pegawai_id && $interviewer->data_pegawai_id === $l->data_pegawai_id => 'interviewer adalah kandidat itu sendiri',
+                default => null,
+            };
+            if ($alasan) {
+                $dilewati[] = ($l->namaKandidat() ?? "Lamaran #{$l->id}") . " ({$alasan})";
+            } else {
+                $layak[] = [$l, $interviewer];
+            }
+        }
+        $dilewati = array_merge($dilewati, collect($v['lamaran_ids'])->map('intval')->diff($lamarans->pluck('id'))->map(fn ($id) => "Lamaran #{$id} (tidak ditemukan / di luar bagian Anda)")->all());
+
+        if (! $layak) {
+            return redirect()->back()->with('error', 'Tidak ada pelamar yang bisa dijadwalkan. Dilewati: ' . implode('; ', array_slice($dilewati, 0, 8)) . '.');
+        }
+
+        // Pastikan semua slot muat dalam satu hari.
+        if ($berurutan && $mulai->copy()->addMinutes(count($layak) * $durasi + (count($layak) - 1) * $jeda)->format('Y-m-d') !== $mulai->format('Y-m-d')) {
+            $butuh = count($layak) * $durasi + (count($layak) - 1) * $jeda;
+
+            return redirect()->back()->withInput()->with('error', count($layak) . " pelamar × {$durasi} menit (+ jeda {$jeda} menit) = {$butuh} menit tidak muat sebelum tengah malam dari jam {$v['waktu_mulai']}. Majukan jam mulai atau kurangi durasi/jeda.");
+        }
+
+        DB::transaction(function () use ($layak, $berurutan, $mulai, $durasi, $jeda, $v, $tahap) {
+            foreach ($layak as $i => [$l, $interviewer]) {
+                $awal = $berurutan ? $mulai->copy()->addMinutes($i * ($durasi + $jeda)) : $mulai->copy();
+                $akhir = $berurutan ? $awal->copy()->addMinutes($durasi) : ($v['waktu_selesai'] ?? null);
+                $this->buatJadwal($l, $tahap, $interviewer, [
+                    'tanggal' => $v['tanggal'],
+                    'waktu_mulai' => $awal->format('H:i'),
+                    'waktu_selesai' => $akhir instanceof Carbon ? $akhir->format('H:i') : $akhir,
+                    'lokasi' => $v['lokasi'] ?? null,
+                    'catatan' => $v['catatan'] ?? null,
+                ]);
+            }
+        });
+
+        $pesan = count($layak) . ' pelamar dijadwalkan untuk Interview ' . $tahap . ' (' . Carbon::parse($v['tanggal'])->translatedFormat('d M Y') . ', mulai ' . $v['waktu_mulai']
+            . ($berurutan ? ", {$durasi} menit per pelamar" : ', jam sama') . ').';
+        if ($dilewati) {
+            $pesan .= ' Dilewati ' . count($dilewati) . ': ' . implode('; ', array_slice($dilewati, 0, 6)) . (count($dilewati) > 6 ? '; …' : '') . '.';
+        }
+
+        return redirect()->back()->with('success', $pesan);
     }
 
     /** Admin: hapus jadwal interview (status apa pun). */
@@ -384,7 +455,7 @@ class LamaranController extends Controller
             // Khusus Admin: ganti interviewer, tahap, dan status (mis. buka lagi interview yang sudah selesai).
             ...($this->adminBebas() ? [
                 'interviewer_id' => ['sometimes', Rule::in(InterviewFlow::opsiInterviewerAdmin()->pluck('id'))],
-                'tahap_interview' => ['sometimes', Rule::in([InterviewJadwal::TAHAP_KEPALA_SDM, InterviewJadwal::TAHAP_KEPALA_BAGIAN, InterviewJadwal::TAHAP_LANJUTAN])],
+                'tahap_interview' => ['sometimes', 'integer', 'between:1,' . InterviewJadwal::TAHAP_MAKS],
                 'status' => ['sometimes', Rule::in([InterviewJadwal::STATUS_TERJADWAL, InterviewJadwal::STATUS_SELESAI, InterviewJadwal::STATUS_DIBATALKAN])],
             ] : []),
         ], [
@@ -493,25 +564,10 @@ class LamaranController extends Controller
 
         $lamaran->load('lowongan', 'interviewJadwals');
 
-        if ($interview->tahap_interview === InterviewJadwal::TAHAP_KEPALA_SDM
-            && InterviewFlow::tahapBerikutnya($lamaran) === InterviewJadwal::TAHAP_KEPALA_BAGIAN) {
-            $interviewer2 = InterviewFlow::interviewerTahap2($lamaran);
-
-            // Interview 2 dijadwalkan hari kerja berikutnya (jam sama) agar tidak bentrok dengan slot Interview 1.
-            $this->buatJadwal($lamaran, InterviewJadwal::TAHAP_KEPALA_BAGIAN, $interviewer2, [
-                'tanggal' => Kalender::hariKerjaSetelah($interview->tanggal->copy()->max(now()->startOfDay()))->toDateString(),
-                'waktu_mulai' => $interview->waktu_mulai,
-                'waktu_selesai' => $interview->waktu_selesai,
-                'lokasi' => $interview->lokasi,
-                'catatan' => 'Lanjutan otomatis dari Interview 1.',
-            ]);
-
-            return redirect()->back()->with('success', "Interview 1 lulus. Interview 2 otomatis dijadwalkan hari kerja berikutnya dengan {$interviewer2->name} (bisa diubah).");
-        }
-
+        // Tidak ada interview berikutnya yang dibuat otomatis: penjadwal menentukan tahap & interviewer sendiri.
         return redirect()->back()->with('success', InterviewFlow::bisaKonfirmasiSelesai($lamaran)
-            ? "{$interview->tahapLabel()} lulus. Tambah interview lanjutan bila perlu, atau klik \"Konfirmasi Interview Selesai\" untuk lanjut ke onboarding."
-            : "{$interview->tahapLabel()} lulus.");
+            ? "{$interview->tahapLabel()} lulus. Jadwalkan interview berikutnya bila perlu, atau klik \"Konfirmasi Interview Selesai\" untuk lanjut ke onboarding."
+            : "{$interview->tahapLabel()} lulus. Jadwalkan interview berikutnya (tahap & interviewer Anda tentukan sendiri).");
     }
 
     public function interviewSelesai(Lamaran $lamaran): RedirectResponse
@@ -521,8 +577,8 @@ class LamaranController extends Controller
         $lamaran->load('lowongan', 'interviewJadwals');
 
         if (! InterviewFlow::bisaKonfirmasiSelesai($lamaran) && ! $this->adminBebas()) {
-            return redirect()->back()->with('error', 'Interview belum bisa dikonfirmasi selesai: minimal ' . InterviewFlow::MIN_LULUS
-                . ' interview Lulus (termasuk Interview 1) dan tidak ada jadwal yang masih berjalan.');
+            return redirect()->back()->with('error', 'Interview belum bisa dikonfirmasi selesai: minimal ' . InterviewFlow::minLulus()
+                . ' interview Lulus dan tidak ada jadwal yang masih berjalan.');
         }
 
         $lamaran->update(['tahap' => Lamaran::TAHAP_SCREENING]);

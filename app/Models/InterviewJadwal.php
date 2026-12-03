@@ -86,13 +86,18 @@ class InterviewJadwal extends Model
         return $this->belongsTo(User::class, 'dijadwalkan_oleh');
     }
 
+    /** Tahap interview bisa diatur bebas (1–9); interviewer dipilih saat menjadwalkan, bukan ditentukan tahapnya. */
+    public const TAHAP_MAKS = 9;
+
+    /** @return array<int, string> [nomor => "Interview n"] untuk pilihan tahap */
+    public static function tahapPilihan(): array
+    {
+        return collect(range(1, self::TAHAP_MAKS))->mapWithKeys(fn ($n) => [$n => "Interview {$n}"])->all();
+    }
+
     public function tahapLabel(): string
     {
-        return match ($this->tahap_interview) {
-            self::TAHAP_KEPALA_BAGIAN => 'Interview 2 (Kepala Bagian)',
-            self::TAHAP_LANJUTAN => 'Interview Lanjutan',
-            default => 'Interview 1',
-        };
+        return 'Interview ' . max(1, (int) $this->tahap_interview);
     }
 
     public function isTerjadwal(): bool

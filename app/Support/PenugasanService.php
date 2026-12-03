@@ -442,24 +442,14 @@ class PenugasanService
         return $ids->count();
     }
 
-    /** Interviewer tahap 2 ditentukan otomatis dari kepala unit tujuan. */
+    /**
+     * Dulu: interviewer tahap 2 dialihkan otomatis ke kepala bagian yang baru. Sekarang interviewer dipilih penjadwal untuk
+     * tiap jadwal (tidak ditentukan otomatis), jadi jadwal yang sudah dibuat tidak diubah diam-diam. Mengembalikan 0.
+     * Penjadwal bisa mengganti interviewer lewat Ubah Jadwal (Admin) atau membatalkan lalu menjadwalkan ulang.
+     */
     public static function sinkronInterviewer(): int
     {
-        $jumlah = 0;
-
-        InterviewJadwal::with('lamaran.lowongan')
-            ->where('status', InterviewJadwal::STATUS_TERJADWAL)
-            ->where('tahap_interview', InterviewJadwal::TAHAP_KEPALA_BAGIAN)
-            ->get()
-            ->each(function (InterviewJadwal $jadwal) use (&$jumlah) {
-                $baru = $jadwal->lamaran ? InterviewFlow::interviewerTahap2($jadwal->lamaran) : null;
-                if ($baru && $baru->id !== $jadwal->interviewer_id) {
-                    $jadwal->update(['interviewer_id' => $baru->id]);
-                    $jumlah++;
-                }
-            });
-
-        return $jumlah;
+        return 0;
     }
 
     public static function unitTanpaKepala(string $unit, $tanggal = null): bool

@@ -49,7 +49,9 @@
     $bisaMulaiOnboarding = $canReview && ($admin || ($lamaran->tahap === $L::TAHAP_SCREENING && $lamaran->screeningOnboardings->where('status', $SO::STATUS_BERJALAN)->isEmpty()));
     $kontrakTerjadwalKosong = $lamaran->kontrakJadwals->where('status', $KJ::STATUS_TERJADWAL)->isEmpty();
     $bisaJadwalKontrak = $admin || ($canReview && $onboardingLulus && $lamaran->tahap === $L::TAHAP_KONTRAK && $kontrakTerjadwalKosong);
-    $labelInterviewBerikutnya = $tahapBerikutnya === $IJ::TAHAP_KEPALA_BAGIAN ? 'Interview 2' : 'Interview 1';
+    // Tahap & interviewer dipilih penjadwal; ini hanya saran awal formulir.
+    $labelInterviewBerikutnya = 'Interview ' . ($tahapBerikutnya ?? 1);
+    $bolehFormJadwal = $canReview && ($bisaJadwalkan || $admin);
 
     // Bagian yang ditampilkan (kondisi sama dengan versi sebelumnya).
     $adaInterview = $lamaran->isProses() || $lamaran->interviewJadwals->isNotEmpty() || $admin;
@@ -65,7 +67,7 @@
         $lamaran->tahap === $L::TAHAP_VERIFIKASI => ['Periksa data & berkas pelamar, lalu Terima atau Tolak verifikasi.', 'profil', 'detail-lamaran'],
         $lamaran->tahap === $L::TAHAP_INTERVIEW && $terjadwal => ['Isi hasil ' . $terjadwal->tahapLabel() . ' (' . $terjadwal->tanggal->translatedFormat('d M') . ').', 'interview', 'jadwal-' . $terjadwal->id],
         $lamaran->tahap === $L::TAHAP_INTERVIEW && $bisaKonfirmasiInterview => ["{$jumlahInterviewLulus} interview lulus — konfirmasi interview selesai untuk lanjut ke onboarding.", 'interview', 'bagian-interview'],
-        $lamaran->tahap === $L::TAHAP_INTERVIEW && $tahapBerikutnya => ['Jadwalkan interview berikutnya.', 'interview', 'bagian-interview'],
+        $lamaran->tahap === $L::TAHAP_INTERVIEW && $bisaJadwalkan => ['Jadwalkan interview (tahap & interviewer Anda tentukan).', 'interview', 'bagian-interview'],
         $lamaran->tahap === $L::TAHAP_INTERVIEW => ['Tunggu hasil interview.', 'interview', 'bagian-interview'],
         $lamaran->tahap === $L::TAHAP_SCREENING && ! $onboardingJalan => ['Mulai masa onboarding.', 'onboarding', 'bagian-onboarding'],
         $lamaran->tahap === $L::TAHAP_SCREENING => ['Konfirmasi hasil onboarding (Lulus bisa mulai ' . $onboardingJalan->tanggal_selesai->translatedFormat('d M') . ').', 'onboarding', 'onboarding-' . $onboardingJalan->id],
@@ -83,14 +85,11 @@
         if ($terjadwal && \App\Support\InterviewFlow::bisaIsiHasil($saya, $terjadwal)) {
             $aksiTahap[] = ['label' => 'Isi Hasil ' . \Illuminate\Support\Str::before($terjadwal->tahapLabel(), ' ('), 'icon' => 'bi-clipboard-check', 'tab' => 'interview', 'ke' => 'jadwal-' . $terjadwal->id];
         }
-        if ($canReview && $tahapBerikutnya && $interviewerBerikutnya) {
-            $aksiTahap[] = ['label' => 'Jadwalkan ' . $labelInterviewBerikutnya, 'icon' => 'bi-calendar-plus', 'tab' => 'interview', 'ke' => 'form-jadwal-interview'];
+        if ($canReview && $bisaJadwalkan) {
+            $aksiTahap[] = ['label' => 'Jadwalkan Interview', 'icon' => 'bi-calendar-plus', 'tab' => 'interview', 'ke' => 'form-jadwal-interview'];
         }
         if ($canReview && $bisaKonfirmasiInterview) {
             $aksiTahap[] = ['label' => 'Konfirmasi Interview Selesai', 'icon' => 'bi-check2-all', 'variant' => 'success', 'type' => 'submit', 'form' => 'form-interview-selesai'];
-        }
-        if ($canReview && $bisaTambahLanjutan) {
-            $aksiTahap[] = ['label' => 'Tambah Interview Lanjutan', 'icon' => 'bi-plus-lg', 'variant' => 'secondary', 'modal' => '#modalInterviewLanjutan'];
         }
     }
     if ($lamaran->tahap === $L::TAHAP_SCREENING && $lamaran->isProses()) {
@@ -375,13 +374,14 @@
                                 <section class="hr-detail-bagian" id="bagian-interview" aria-labelledby="judul-interview">
                                     <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
                                         <h2 class="hr-detail-judul mb-0" id="judul-interview"><i class="bi bi-chat-square-text" aria-hidden="true"></i> Jadwal &amp; Hasil Interview</h2>
-                                        <x-badge :tone="$jumlahInterviewLulus >= \App\Support\InterviewFlow::MIN_LULUS ? 'success' : 'neutral'" icon="bi-check2-circle">
-                                            {{ $jumlahInterviewLulus }} lulus &middot; min. {{ \App\Support\InterviewFlow::MIN_LULUS }}
+                                        <x-badge :tone="$jumlahInterviewLulus >= \App\Support\InterviewFlow::minLulus() ? 'success' : 'neutral'" icon="bi-check2-circle">
+                                            {{ $jumlahInterviewLulus }} lulus &middot; min. {{ \App\Support\InterviewFlow::minLulus() }}
                                         </x-badge>
                                     </div>
                                     <p class="small text-muted mb-4">
-                                        Interview 1 oleh Kepala SDM &rarr; Interview 2 oleh Kepala Bagian {{ $lamaran->unitKerjaTujuan() }} (otomatis setelah Interview 1 lulus)
-                                        &rarr; interview lanjutan bila perlu (bebas) &rarr; <strong>Konfirmasi Interview Selesai</strong> &rarr; onboarding.
+                                        Tahap interview (Interview 1, 2, 3, …) dan interviewernya <strong>Anda tentukan sendiri</strong> saat menjadwalkan &mdash; tidak ada interview yang dibuat otomatis.
+                                        Setelah cukup interview lulus: <strong>Konfirmasi Interview Selesai</strong> &rarr; onboarding.
+                                        Jadwal banyak pelamar sekaligus bisa dibuat dari daftar Lamaran Masuk.
                                     </p>
 
                                     @forelse ($lamaran->interviewJadwals as $jadwal)
@@ -505,7 +505,7 @@
                                                                 <div class="col-6 col-md-4">
                                                                     <label class="form-label" for="uj-tahap-{{ $jadwal->id }}">Tahap</label>
                                                                     <select name="tahap_interview" id="uj-tahap-{{ $jadwal->id }}" class="form-select form-select-sm">
-                                                                        @foreach ([1 => 'Interview 1', 2 => 'Interview 2', 3 => 'Lanjutan'] as $tv => $tl)
+                                                                        @foreach (\App\Models\InterviewJadwal::tahapPilihan() as $tv => $tl)
                                                                             <option value="{{ $tv }}" @selected($jadwal->tahap_interview === $tv)>{{ $tl }}</option>
                                                                         @endforeach
                                                                     </select>
@@ -527,11 +527,7 @@
                                                     </div>
                                                 @endif
                                                 <p class="form-text mb-0 mt-2">
-                                                    @if ($jadwal->tahap_interview === \App\Models\InterviewJadwal::TAHAP_KEPALA_SDM)
-                                                        Lulus: Interview 2 dengan Kepala Bagian otomatis dibuat.
-                                                    @else
-                                                        Lulus: bisa tambah interview lanjutan atau konfirmasi interview selesai.
-                                                    @endif
+                                                    Lulus: jadwalkan interview berikutnya atau konfirmasi interview selesai.
                                                     <span class="text-danger">Tidak Lulus: lamaran langsung ditolak.</span>
                                                 </p>
                                             @endif
@@ -540,13 +536,30 @@
                                         <x-empty-state icon="bi-calendar-x" compact>Belum ada jadwal interview.</x-empty-state>
                                     @endforelse
 
-                                    @if ($canReview && $tahapBerikutnya && $interviewerBerikutnya)
+                                    @if ($bolehFormJadwal)
                                         <div class="hr-subbagian mt-4">
-                                            <h3 class="hr-subbagian-judul"><i class="bi bi-calendar-plus" aria-hidden="true"></i> Jadwalkan {{ $labelInterviewBerikutnya }}</h3>
-                                            <p class="hr-subbagian-sub">Interviewer: <strong>{{ $interviewerBerikutnya->name }}</strong> ({{ $labelInterviewBerikutnya }}).</p>
+                                            <h3 class="hr-subbagian-judul"><i class="bi bi-calendar-plus" aria-hidden="true"></i> Jadwalkan Interview</h3>
+                                            <p class="hr-subbagian-sub">Pilih tahap dan interviewer sesuai kebutuhan. Isian awal hanya saran ({{ $labelInterviewBerikutnya }}@if ($interviewerBerikutnya) · {{ $interviewerBerikutnya->name }}@endif) dan boleh diganti.</p>
                                             <form action="{{ route('admin.lamaran.interview.store', $lamaran) }}" method="POST" class="row g-3 hr-bagian" id="form-jadwal-interview"
-                                                data-confirm="Jadwalkan {{ $labelInterviewBerikutnya }} untuk {{ $nama }}?">
+                                                data-confirm="Jadwalkan interview untuk {{ $nama }}?">
                                                 @csrf
+                                                <div class="col-6 col-md-4">
+                                                    <label class="form-label required" for="ji-tahap">Tahap</label>
+                                                    <select name="tahap_interview" id="ji-tahap" class="form-select form-select-sm" required>
+                                                        @foreach (\App\Models\InterviewJadwal::tahapPilihan() as $tv => $tl)
+                                                            <option value="{{ $tv }}" @selected((int) old('tahap_interview', $tahapBerikutnya ?? 1) === $tv)>{{ $tl }}</option>
+                                                        @endforeach
+                                                    </select>
+                                                </div>
+                                                <div class="col-md-8">
+                                                    <label class="form-label required" for="ji-interviewer">Interviewer</label>
+                                                    <select name="interviewer_id" id="ji-interviewer" class="form-select form-select-sm" required>
+                                                        <option value="">Pilih interviewer</option>
+                                                        @foreach ($opsiInterviewer as $opt)
+                                                            <option value="{{ $opt->id }}" @selected((int) old('interviewer_id', $interviewerBerikutnya?->id) === $opt->id)>{{ $opt->name }} ({{ $opt->roleLabel() }})</option>
+                                                        @endforeach
+                                                    </select>
+                                                </div>
                                                 <div class="col-md-4">
                                                     <label class="form-label" for="ji-tanggal">Tanggal</label>
                                                     <input type="date" name="tanggal" id="ji-tanggal" class="form-control form-control-sm" value="{{ \App\Support\Kalender::hariKerjaTerdekat(now())->format('Y-m-d') }}" required>
@@ -564,87 +577,26 @@
                                                     <input type="text" name="lokasi" id="ji-lokasi" class="form-control form-control-sm" placeholder="Nama tempat atau link, contoh: Ruang Rapat Lt. 2" maxlength="255" data-lokasi-peta>
                                                 </div>
                                                 <div class="col-md-4 d-flex align-items-end">
-                                                    <x-button type="submit" size="sm" icon="bi-calendar-check" block>Jadwalkan {{ $labelInterviewBerikutnya }}</x-button>
+                                                    <x-button type="submit" size="sm" icon="bi-calendar-check" block>Jadwalkan Interview</x-button>
                                                 </div>
                                             </form>
                                         </div>
-                                    @elseif ($canReview && $tahapBerikutnya && ! $interviewerBerikutnya)
-                                        <x-alert tone="warning" class="mt-3 mb-0">
-                                            Belum ada akun <strong>Kepala SDM</strong> untuk menjadi interviewer Interview 1. Tambahkan lewat Kelola Akun.
-                                        </x-alert>
                                     @endif
 
-                                    @if ($canReview && ($bisaTambahLanjutan || $bisaKonfirmasiInterview || $admin))
+                                    @if ($canReview && ($bisaKonfirmasiInterview || $admin))
                                         <div class="d-flex flex-wrap align-items-center gap-2 mt-4 pt-3 border-top">
-                                            @if ($bisaTambahLanjutan)
-                                                <x-button size="sm" variant="outline" icon="bi-plus-lg" data-bs-toggle="modal" data-bs-target="#modalInterviewLanjutan">Tambah Interview Lanjutan</x-button>
-                                            @endif
-                                            @if ($admin)
-                                                <x-button size="sm" variant="secondary" icon="bi-shield-lock" data-bs-toggle="modal" data-bs-target="#modalInterviewAdmin">Tambah Interview (Admin)</x-button>
-                                            @endif
                                             @if ($bisaKonfirmasiInterview || ($admin && $lamaran->tahap !== \App\Models\Lamaran::TAHAP_SCREENING))
                                                 <form action="{{ route('admin.lamaran.interview.selesai', $lamaran) }}" method="POST" class="ms-auto" id="form-interview-selesai"
-                                                    data-confirm="Konfirmasi interview {{ $nama }} selesai ({{ $jumlahInterviewLulus }} interview lulus) dan lanjut ke onboarding? Interview lanjutan tidak bisa ditambah lagi.">
+                                                    data-confirm="Konfirmasi interview {{ $nama }} selesai ({{ $jumlahInterviewLulus }} interview lulus) dan lanjut ke onboarding? Interview tidak bisa ditambah lagi setelah ini.">
                                                     @csrf
                                                     <x-button type="submit" size="sm" variant="success" icon="bi-check2-all">Konfirmasi Interview Selesai</x-button>
                                                 </form>
                                             @elseif ($lamaran->tahap === \App\Models\Lamaran::TAHAP_INTERVIEW)
-                                                <span class="text-muted small ms-auto">Konfirmasi selesai tersedia setelah minimal {{ \App\Support\InterviewFlow::MIN_LULUS }} interview lulus.</span>
+                                                <span class="text-muted small ms-auto">Konfirmasi selesai tersedia setelah minimal {{ \App\Support\InterviewFlow::minLulus() }} interview lulus dan tidak ada jadwal yang masih berjalan.</span>
                                             @endif
                                         </div>
                                     @endif
 
-                                    @if ($admin)
-                                        @push('modal-lamaran')
-                                            @include('admin.lamaran._modal-interview-admin')
-                                        @endpush
-                                    @endif
-
-                                    @if ($canReview && $bisaTambahLanjutan)
-                                        @push('modal-lamaran')
-                                            <x-modal id="modalInterviewLanjutan" title="Interview Lanjutan" icon="bi-calendar-plus" :subtitle="$nama . ' · ' . $posisi">
-                                                <form action="{{ route('admin.lamaran.interview.store', $lamaran) }}" method="POST" id="form-interview-lanjutan"
-                                                    data-confirm="Jadwalkan interview lanjutan untuk {{ $nama }}?">
-                                                    @csrf
-                                                    <div class="row g-3">
-                                                        <div class="col-12">
-                                                            <label class="form-label" for="il-interviewer">Interviewer</label>
-                                                            <select name="interviewer_id" id="il-interviewer" class="form-select" required>
-                                                                <option value="">Pilih interviewer</option>
-                                                                @foreach ($opsiInterviewerLanjutan as $opt)
-                                                                    <option value="{{ $opt->id }}">{{ $opt->name }} ({{ $opt->roleLabel() }})</option>
-                                                                @endforeach
-                                                            </select>
-                                                        </div>
-                                                        <div class="col-md-6">
-                                                            <label class="form-label" for="il-tanggal">Tanggal</label>
-                                                            <input type="date" name="tanggal" id="il-tanggal" class="form-control" value="{{ \App\Support\Kalender::hariKerjaTerdekat(now())->format('Y-m-d') }}" @unless (auth()->user()->can('sistem.override')) min="{{ now()->format('Y-m-d') }}" @endunless required>
-                                                        </div>
-                                                        <div class="col-6 col-md-3">
-                                                            <label class="form-label" for="il-mulai">Jam Mulai</label>
-                                                            <input type="time" name="waktu_mulai" id="il-mulai" class="form-control" required>
-                                                        </div>
-                                                        <div class="col-6 col-md-3">
-                                                            <label class="form-label" for="il-selesai">Jam Selesai</label>
-                                                            <input type="time" name="waktu_selesai" id="il-selesai" class="form-control">
-                                                        </div>
-                                                        <div class="col-12">
-                                                            <label class="form-label" for="il-lokasi">Tempat / Link <span class="hr-field-opsional">(opsional)</span></label>
-                                                            <input type="text" name="lokasi" id="il-lokasi" class="form-control" placeholder="Nama tempat atau link, contoh: Ruang Rapat Lt. 2" maxlength="255" data-lokasi-peta>
-                                                        </div>
-                                                        <div class="col-12">
-                                                            <label class="form-label" for="il-catatan">Tujuan <span class="hr-field-opsional">(opsional)</span></label>
-                                                            <input type="text" name="catatan" id="il-catatan" class="form-control" placeholder="Tujuan interview, contoh: tes praktik mengajar">
-                                                        </div>
-                                                    </div>
-                                                </form>
-                                                <x-slot:footer>
-                                                    <x-button variant="secondary" data-bs-dismiss="modal">Batal</x-button>
-                                                    <x-button type="submit" form="form-interview-lanjutan" icon="bi-calendar-check">Jadwalkan</x-button>
-                                                </x-slot:footer>
-                                            </x-modal>
-                                        @endpush
-                                    @endif
                                 </section>
                             </x-tabs.pane>
                         @endif
