@@ -55,7 +55,7 @@ final class PemberitahuanPelamar
         $nama = $lamaran->namaKandidat() ?: 'Pelamar';
         $posisi = $lamaran->judulPosisi() ?: 'posisi yang Anda lamar';
         $bagian = $lamaran->unitKerjaTujuan();
-        $lembaga = config('app.name');
+        $lembaga = config('app.lembaga');
         $untuk = $posisi . ($bagian ? " ({$bagian})" : '');
         $tautan = $lamaran->data_pegawai_id ? null : route('pelamar.lamaran.show', $lamaran);
 
@@ -100,7 +100,7 @@ final class PemberitahuanPelamar
             $baris[] = '';
         }
         $baris[] = 'Salam hangat,';
-        $baris[] = 'Tim Rekrutmen ' . config('app.name');
+        $baris[] = 'Tim Rekrutmen ' . config('app.lembaga');
 
         return implode("\n", $baris);
     }

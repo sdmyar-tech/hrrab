@@ -12,5 +12,5 @@ Lihat Lamaran Saya
 @endif
 
 Salam hangat,<br>
-Tim Rekrutmen {{ config('app.name') }}
+Tim Rekrutmen {{ config('app.lembaga') }}
 </x-mail::message>

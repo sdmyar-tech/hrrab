@@ -15,6 +15,9 @@ return [
 
     'name' => env('APP_NAME', 'Laravel'),
 
+    // Nama lembaga untuk email/WhatsApp ke pelamar (terpisah dari APP_NAME yang bersifat teknis).
+    'lembaga' => env('APP_LEMBAGA', 'Yayasan Abdurrab'),
+
     /*
     |--------------------------------------------------------------------------
     | Application Environment
