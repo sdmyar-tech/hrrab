@@ -15,7 +15,7 @@
 <main class="dashboard-content">
     <div class="container-fluid">
         <x-page-header :title="$pengumuman->judul" eyebrow="Absen Acara" :back="route('pengumuman.index') . '#pengumuman-' . $pengumuman->id" back-label="Pengumuman"
-            :subtitle="$pengumuman->absenJendelaLabel() . ($pengumuman->lokasi ? ' · ' . $pengumuman->lokasi : '')">
+            :subtitle="$pengumuman->absenJendelaLabel() . ($pengumuman->lokasi ? ' · ' . \App\Support\Lokasi::label($pengumuman->lokasi) : '')">
             <x-badge :tone="$faseTone" size="lg" :dot="$fase === 'buka'">{{ $faseLabel }}</x-badge>
             <x-slot:actions>
                 @include('partials.tombol-ekspor', ['eksporRoute' => 'pengumuman.absen.export', 'eksporParam' => ['pengumuman' => $pengumuman]])

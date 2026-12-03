@@ -487,7 +487,7 @@
                                                             </div>
                                                             <div class="col-md-6">
                                                                 <label class="form-label" for="uj-lokasi-{{ $jadwal->id }}">Tempat / Link</label>
-                                                                <input type="text" name="lokasi" id="uj-lokasi-{{ $jadwal->id }}" class="form-control form-control-sm" placeholder="Tempat atau link, contoh: Ruang Rapat Lt. 2" value="{{ $jadwal->lokasi }}">
+                                                                <input type="text" name="lokasi" id="uj-lokasi-{{ $jadwal->id }}" class="form-control form-control-sm" placeholder="Nama tempat atau link, contoh: Ruang Rapat Lt. 2" value="{{ $jadwal->lokasi }}" maxlength="255" data-lokasi-peta>
                                                             </div>
                                                             <div class="col-md-6">
                                                                 <label class="form-label" for="uj-catatan-{{ $jadwal->id }}">Catatan <span class="hr-field-opsional">(opsional)</span></label>
@@ -561,7 +561,7 @@
                                                 </div>
                                                 <div class="col-md-8">
                                                     <label class="form-label" for="ji-lokasi">Tempat / Link <span class="hr-field-opsional">(opsional)</span></label>
-                                                    <input type="text" name="lokasi" id="ji-lokasi" class="form-control form-control-sm" placeholder="Tempat atau link, contoh: Ruang Rapat Lt. 2">
+                                                    <input type="text" name="lokasi" id="ji-lokasi" class="form-control form-control-sm" placeholder="Nama tempat atau link, contoh: Ruang Rapat Lt. 2" maxlength="255" data-lokasi-peta>
                                                 </div>
                                                 <div class="col-md-4 d-flex align-items-end">
                                                     <x-button type="submit" size="sm" icon="bi-calendar-check" block>Jadwalkan {{ $labelInterviewBerikutnya }}</x-button>
@@ -630,7 +630,7 @@
                                                         </div>
                                                         <div class="col-12">
                                                             <label class="form-label" for="il-lokasi">Tempat / Link <span class="hr-field-opsional">(opsional)</span></label>
-                                                            <input type="text" name="lokasi" id="il-lokasi" class="form-control" placeholder="Tempat atau link, contoh: Ruang Rapat Lt. 2">
+                                                            <input type="text" name="lokasi" id="il-lokasi" class="form-control" placeholder="Nama tempat atau link, contoh: Ruang Rapat Lt. 2" maxlength="255" data-lokasi-peta>
                                                         </div>
                                                         <div class="col-12">
                                                             <label class="form-label" for="il-catatan">Tujuan <span class="hr-field-opsional">(opsional)</span></label>
@@ -806,7 +806,7 @@
                                                         </div>
                                                         <div class="col-12">
                                                             <label for="onboarding-lokasi" class="form-label">Lokasi <span class="hr-field-opsional">(opsional)</span></label>
-                                                            <input type="text" name="lokasi" id="onboarding-lokasi" class="form-control" placeholder="Tempat onboarding, contoh: Kantor SDM Lt. 1" maxlength="255">
+                                                            <input type="text" name="lokasi" id="onboarding-lokasi" class="form-control" placeholder="Tempat onboarding, contoh: Kantor SDM Lt. 1" maxlength="255" data-lokasi-peta>
                                                         </div>
                                                         <div class="col-12">
                                                             <label for="onboarding-arahan" class="form-label">Arahan <span class="hr-field-opsional">(opsional)</span></label>
@@ -880,7 +880,7 @@
                                                         </div>
                                                         <div class="col-md-4">
                                                             <label class="form-label" for="uk-lokasi-{{ $jadwal->id }}">Lokasi</label>
-                                                            <input type="text" name="lokasi" id="uk-lokasi-{{ $jadwal->id }}" class="form-control form-control-sm" placeholder="Tempat, contoh: Ruang Rapat Yayasan" value="{{ $jadwal->lokasi }}">
+                                                            <input type="text" name="lokasi" id="uk-lokasi-{{ $jadwal->id }}" class="form-control form-control-sm" placeholder="Tempat, contoh: Ruang Rapat Yayasan" value="{{ $jadwal->lokasi }}" maxlength="255" data-lokasi-peta>
                                                         </div>
                                                         @if ($admin)
                                                             <div class="col-md-5">
@@ -927,7 +927,7 @@
                                                 </div>
                                                 <div class="col-md-5">
                                                     <label class="form-label" for="jk-lokasi">Tempat <span class="hr-field-opsional">(opsional)</span></label>
-                                                    <input type="text" name="lokasi" id="jk-lokasi" class="form-control form-control-sm" placeholder="Tempat, contoh: Ruang Rapat Yayasan">
+                                                    <input type="text" name="lokasi" id="jk-lokasi" class="form-control form-control-sm" placeholder="Tempat, contoh: Ruang Rapat Yayasan" maxlength="255" data-lokasi-peta>
                                                 </div>
                                                 <div class="col-12 d-flex justify-content-end">
                                                     <x-button type="submit" size="sm" icon="bi-calendar-check">Jadwalkan Kontrak</x-button>

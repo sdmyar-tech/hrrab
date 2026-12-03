@@ -69,7 +69,8 @@
                             <div class="col-6"><x-input name="jam_selesai" id="jam_selesai" type="time" label="Jam selesai" :value="$pengumuman->jam_selesai ? substr($pengumuman->jam_selesai, 0, 5) : null" /></div>
                         </div>
                         <x-input name="lokasi" id="lokasi" label="Lokasi" maxlength="150" :value="$pengumuman->lokasi" field-class="mb-0"
-                            placeholder="Contoh: Masjid Yayasan atau link Google Maps" />
+                            placeholder="Contoh: Masjid Yayasan" data-lokasi-peta
+                            help="Ketik nama tempat, atau pilih titiknya dari peta (tombol Peta) agar bisa dibuka di Google Maps." />
                     </x-card>
 
                     <x-card title="Ditujukan Kepada" icon="bi-people">

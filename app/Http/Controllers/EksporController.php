@@ -31,7 +31,7 @@ class EksporController extends Controller
                 $j->lamaran?->judulPosisi(),
                 $j->lamaran?->unitKerjaTujuan(),
                 $j->tahapLabel(),
-                $j->lokasi,
+                \App\Support\Lokasi::label($j->lokasi),
                 $j->statusLabel(),
                 $j->hasilLabel(),
                 $j->catatan_hasil,
@@ -208,7 +208,7 @@ class EksporController extends Controller
                 $p[1]->judulPosisi(),
                 $p[0]->tahapLabel(),
                 $p[0]->interviewer?->name,
-                $p[0]->lokasi,
+                \App\Support\Lokasi::label($p[0]->lokasi),
                 $p[0]->statusLabel(),
                 $p[0]->hasilLabel(),
             ])->values();
@@ -220,7 +220,7 @@ class EksporController extends Controller
                 $p[0]->tanggal_selesai->format('d-m-Y'),
                 $p[1]->namaKandidat(),
                 $p[1]->judulPosisi(),
-                $p[0]->lokasi,
+                \App\Support\Lokasi::label($p[0]->lokasi),
                 $p[0]->statusLabel(),
                 $p[0]->hasilLabel(),
             ])->values();
@@ -232,7 +232,7 @@ class EksporController extends Controller
                 $p[0]->waktu ? substr((string) $p[0]->waktu, 0, 5) : null,
                 $p[1]->namaKandidat(),
                 $p[1]->judulPosisi(),
-                $p[0]->lokasi,
+                \App\Support\Lokasi::label($p[0]->lokasi),
                 $p[0]->statusLabel(),
             ])->values();
 

@@ -83,7 +83,7 @@ class PengumumanController extends Controller
                 $p->judul,
                 $p->kategoriInfo()['label'],
                 $p->jadwalLabel(),
-                $p->lokasi,
+                \App\Support\Lokasi::label($p->lokasi),
                 $p->sasaranLabel(),
                 $p->penting ? 'Ya' : 'Tidak',
                 optional($p->tampil_sampai)->format('d-m-Y'),

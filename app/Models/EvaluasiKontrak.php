@@ -203,7 +203,7 @@ class EvaluasiKontrak extends Model
     /** "Senin, 26 Okt 2026 09:00 · Ruangan SDM" atau null bila belum dijadwalkan. */
     public function labelTtd(): ?string
     {
-        return $this->ttd_jadwal ? $this->ttd_jadwal->translatedFormat('l, d M Y H:i') . ' · ' . ($this->ttd_lokasi ?: self::TTD_LOKASI_BAWAAN) : null;
+        return $this->ttd_jadwal ? $this->ttd_jadwal->translatedFormat('l, d M Y H:i') . ' · ' . (\App\Support\Lokasi::label($this->ttd_lokasi) ?: self::TTD_LOKASI_BAWAAN) : null;
     }
 
     /** Sisa hari menuju habis kontrak (negatif = sudah lewat). */

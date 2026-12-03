@@ -230,7 +230,7 @@ class DashboardData
             KontrakJadwal::with('lamaran.dataPelamar', 'lamaran.dataPegawai')->where('status', KontrakJadwal::STATUS_TERJADWAL)
                 ->whereDate('tanggal', '<=', $sampai)->get()
                 ->each(fn ($k) => $agenda->push(['tanggal' => $k->tanggal, 'jam' => $k->waktu ? substr($k->waktu, 0, 5) : null, 'judul' => 'Tanda tangan kontrak: ' . $k->lamaran?->namaKandidat(),
-                    'sub' => $k->lokasi, 'ikon' => 'bi-pen', 'url' => $k->lamaran ? route('admin.lamaran.show', $k->lamaran) : null]));
+                    'sub' => Lokasi::label($k->lokasi), 'ikon' => 'bi-pen', 'url' => $k->lamaran ? route('admin.lamaran.show', $k->lamaran) : null]));
         }
 
         return $agenda->sortBy(fn ($a) => $a['tanggal']->format('Ymd') . ($a['jam'] ?? '99'))->values()->take(8);

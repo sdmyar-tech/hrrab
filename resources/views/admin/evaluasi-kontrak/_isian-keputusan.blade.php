@@ -54,7 +54,7 @@
                 <div class="col-md-6">
                     <x-input name="ttd_lokasi" :id="'ttd-lokasi-' . $e->id" label="Lokasi" icon="bi-geo-alt" maxlength="150"
                         :value="$e->ttd_lokasi ?? EK::TTD_LOKASI_BAWAAN" placeholder="Tempat tanda tangan, contoh: Ruangan SDM"
-                        required :form="$form" data-wajib-bukan-tidak field-class="mb-0" />
+                        required :form="$form" data-wajib-bukan-tidak data-lokasi-peta field-class="mb-0" />
                 </div>
             </div>
         </fieldset>

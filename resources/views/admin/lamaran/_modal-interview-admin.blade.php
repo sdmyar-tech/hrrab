@@ -9,7 +9,7 @@
             <div class="col-md-5">
                 <label class="form-label" for="ia-tahap">Tahap</label>
                 <select name="tahap_interview" id="ia-tahap" class="form-select" required>
-                    <option value="1">Interview 1 (Kepala SDM)</option>
+                    <option value="1">Interview 1</option>
                     <option value="2">Interview 2 (Kepala Bagian)</option>
                     <option value="3" selected>Interview Lanjutan</option>
                 </select>
@@ -37,7 +37,7 @@
             </div>
             <div class="col-12">
                 <label class="form-label" for="ia-lokasi">Tempat / Link <span class="hr-field-opsional">(opsional)</span></label>
-                <input type="text" name="lokasi" id="ia-lokasi" class="form-control" placeholder="Tempat atau link, contoh: Ruang Rapat Lt. 2">
+                <input type="text" name="lokasi" id="ia-lokasi" class="form-control" placeholder="Nama tempat atau link, contoh: Ruang Rapat Lt. 2" maxlength="255" data-lokasi-peta>
             </div>
             <div class="col-12">
                 <label class="form-label" for="ia-catatan">Catatan <span class="hr-field-opsional">(opsional)</span></label>

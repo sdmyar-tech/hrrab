@@ -199,7 +199,7 @@ class Notifikasi
         $jadwal->loadMissing('lamaran.dataPelamar', 'lamaran.dataPegawai', 'lamaran.lowongan', 'interviewer');
 
         self::kirim($jadwal->interviewer, "Jadwal interview: {$jadwal->lamaran?->namaKandidat()}",
-            "{$jadwal->tahapLabel()} — {$jadwal->tanggal->translatedFormat('d M Y')}, " . substr($jadwal->waktu_mulai, 0, 5) . ($jadwal->lokasi ? " · {$jadwal->lokasi}" : '') . '.',
+            "{$jadwal->tahapLabel()} — {$jadwal->tanggal->translatedFormat('d M Y')}, " . substr($jadwal->waktu_mulai, 0, 5) . ($jadwal->lokasi ? ' · ' . Lokasi::label($jadwal->lokasi) : '') . '.',
             route('admin.lamaran.show', $jadwal->lamaran_id), Pemberitahuan::JENIS_TUGAS, 'bi-chat-square-text', null, TugasNotifikasi::penanda(TugasNotifikasi::INTERVIEW, $jadwal->id));
     }
 
@@ -261,7 +261,7 @@ class Notifikasi
                 $jadwal->tanggal->translatedFormat('l, d M Y') . ($jadwal->waktu ? ' pukul ' . substr((string) $jadwal->waktu, 0, 5) : ''), 'bi-pen'],
         };
 
-        self::kandidat($lamaran, $judul, $pesan . ($jadwal->lokasi ? " · {$jadwal->lokasi}" : '') . '.', $ikon);
+        self::kandidat($lamaran, $judul, $pesan . ($jadwal->lokasi ? ' · ' . Lokasi::label($jadwal->lokasi) : '') . '.', $ikon);
     }
 
     /**

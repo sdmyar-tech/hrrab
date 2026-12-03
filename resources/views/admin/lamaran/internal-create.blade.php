@@ -239,7 +239,7 @@
                             </dl>
                         </x-card>
                         <x-alert tone="info" title="Setelah disimpan" class="mb-0">
-                            Kandidat langsung masuk tahap <strong>Interview 1 (Kepala SDM)</strong>. Anda mendapat <strong>link jadwal</strong>
+                            Kandidat langsung masuk tahap <strong>Interview 1</strong>. Anda mendapat <strong>link jadwal</strong>
                             untuk dibagikan ke kandidat (bisa dibuka tanpa login).
                         </x-alert>
                     </div>

@@ -119,7 +119,7 @@ class OnboardingFlow
             $lamaran->kontrakJadwals()->where('status', KontrakJadwal::STATUS_TERJADWAL)->exists()
                 || $lamaran->kontrakJadwals()->create([
                     'tanggal' => $tanggal,
-                    'lokasi' => $screening->lokasi,
+                    'lokasi' => Lokasi::label($screening->lokasi),
                     'catatan' => 'Dijadwalkan otomatis (paling cepat hari terakhir onboarding).',
                     'status' => KontrakJadwal::STATUS_TERJADWAL,
                     'dijadwalkan_oleh' => $oleh->id,

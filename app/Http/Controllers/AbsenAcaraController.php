@@ -82,7 +82,7 @@ class AbsenAcaraController extends Controller
         $ringkasan = [
             ['Acara', $pengumuman->judul],
             ['Waktu absen', $pengumuman->absenJendelaLabel()],
-            ['Tempat', $pengumuman->lokasi],
+            ['Tempat', \App\Support\Lokasi::label($pengumuman->lokasi)],
             ['Diundang', $r['total']],
             ['Sudah absen', $r['sudah']],
             ['  - di antaranya ditandai manual', $r['manual']],

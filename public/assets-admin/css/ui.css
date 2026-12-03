@@ -2713,3 +2713,24 @@ thead .rl-kol-hak { z-index: 3; background: var(--admin-surface-soft); }
 
 /* Master nonaktif: baris diredupkan (tetap terbaca) — dipakai Bagian, Unit, Lokasi Kerja. */
 .hr-card table tbody tr:has(.hr-badge-neutral[data-nonaktif]) { opacity: .65; }
+
+/* ---------- Isian lokasi: ketik manual / pilih dari peta (lokasi-peta.js) ---------- */
+.hr-lokasi-cip { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-top: .375rem; font-size: .8125rem; color: var(--bs-secondary-color, #6b7280); }
+.hr-lokasi-cip[hidden] { display: none; }
+.hr-lokasi-cip .bi-geo-alt-fill { color: var(--bs-primary, #8a1316); }
+.hr-lokasi-cip a, .hr-lokasi-cip .btn-link { font-size: inherit; }
+
+.hr-peta-overlay { position: fixed; inset: 0; z-index: 1090; display: flex; align-items: center; justify-content: center; padding: 1rem; background: rgba(15, 23, 42, .55); }
+.hr-peta-kotak { display: flex; flex-direction: column; gap: .625rem; width: min(720px, 100%); max-height: calc(100vh - 2rem); padding: 1rem; border-radius: .75rem; background: var(--bs-body-bg, #fff); color: var(--bs-body-color, #111827); box-shadow: 0 20px 50px rgba(0, 0, 0, .35); overflow: auto; }
+.hr-peta-kepala { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
+.hr-peta-cari { display: flex; gap: .375rem; }
+.hr-peta-cari .form-control { flex: 1 1 auto; min-width: 0; }
+.hr-peta-hasil { margin: 0; padding: 0; list-style: none; max-height: 9rem; overflow: auto; border: 1px solid var(--bs-border-color, #e5e7eb); border-radius: .5rem; }
+.hr-peta-hasil[hidden] { display: none; }
+.hr-peta-hasil button { display: block; width: 100%; padding: .4rem .625rem; border: 0; background: transparent; color: inherit; text-align: left; font-size: .8125rem; }
+.hr-peta-hasil button:hover, .hr-peta-hasil button:focus-visible { background: var(--bs-tertiary-bg, #f3f4f6); }
+.hr-peta-peta { height: min(48vh, 380px); min-height: 220px; border-radius: .5rem; border: 1px solid var(--bs-border-color, #e5e7eb); isolation: isolate; }
+.hr-peta-info { min-height: 1.25rem; font-size: .8125rem; color: var(--bs-secondary-color, #6b7280); }
+.hr-peta-info.is-galat { color: var(--bs-danger, #b42318); }
+.hr-peta-aksi { display: flex; justify-content: flex-end; gap: .5rem; }
+@media (max-width: 575.98px) { .hr-peta-overlay { padding: .5rem; } .hr-peta-kotak { padding: .75rem; } }

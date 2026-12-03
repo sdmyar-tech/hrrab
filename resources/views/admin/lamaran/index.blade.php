@@ -129,7 +129,7 @@
                                             @csrf
                                             <x-icon-button type="submit" icon="bi-check-lg" tone="success" label="Terima verifikasi"
                                                 data-confirm="true" data-title="Terima verifikasi lamaran?" data-confirm-text="Ya, Terima" data-cancel-text="Batal"
-                                                :data-text="$nama . ' — ' . $item->judulPosisi() . '. Berkas dinyatakan lengkap dan kandidat lanjut ke tahap Interview 1 (Kepala SDM).'" />
+                                                :data-text="$nama . ' — ' . $item->judulPosisi() . '. Berkas dinyatakan lengkap dan kandidat lanjut ke tahap Interview 1.'" />
                                         </form>
                                     @else
                                         <span class="hr-ikon-btn invisible" aria-hidden="true"></span>

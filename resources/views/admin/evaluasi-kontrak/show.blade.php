@@ -247,7 +247,7 @@
                                             </div>
                                             <div class="col-md-6">
                                                 <x-input name="ttd_lokasi" id="ttd-ubah-lokasi" label="Lokasi" icon="bi-geo-alt" form="formTtd" required maxlength="150"
-                                                    :value="$e->ttd_lokasi ?? EK::TTD_LOKASI_BAWAAN" placeholder="Tempat tanda tangan, contoh: Ruangan SDM" field-class="mb-0" />
+                                                    :value="$e->ttd_lokasi ?? EK::TTD_LOKASI_BAWAAN" placeholder="Tempat tanda tangan, contoh: Ruangan SDM" data-lokasi-peta field-class="mb-0" />
                                             </div>
                                             <div class="col-12">
                                                 <x-button type="submit" variant="outline" form="formTtd" icon="bi-calendar-check">Simpan Jadwal TTD</x-button>

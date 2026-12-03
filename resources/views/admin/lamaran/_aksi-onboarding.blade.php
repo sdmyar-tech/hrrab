@@ -69,7 +69,7 @@
             </div>
             <div class="col-md-6">
                 <label class="form-label" for="uo-lokasi-{{ $screening->id }}">Lokasi <span class="hr-field-opsional">(opsional)</span></label>
-                <input type="text" name="lokasi" id="uo-lokasi-{{ $screening->id }}" class="form-control form-control-sm" value="{{ $screening->lokasi }}" placeholder="Tempat onboarding, contoh: Kantor SDM" maxlength="255">
+                <input type="text" name="lokasi" id="uo-lokasi-{{ $screening->id }}" class="form-control form-control-sm" value="{{ $screening->lokasi }}" placeholder="Tempat onboarding, contoh: Kantor SDM" maxlength="255" data-lokasi-peta>
             </div>
             <div class="col-md-6">
                 <label class="form-label" for="uo-arahan-{{ $screening->id }}">Arahan <span class="hr-field-opsional">(opsional)</span></label>

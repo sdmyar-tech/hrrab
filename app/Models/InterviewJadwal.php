@@ -91,7 +91,7 @@ class InterviewJadwal extends Model
         return match ($this->tahap_interview) {
             self::TAHAP_KEPALA_BAGIAN => 'Interview 2 (Kepala Bagian)',
             self::TAHAP_LANJUTAN => 'Interview Lanjutan',
-            default => 'Interview 1 (Kepala SDM)',
+            default => 'Interview 1',
         };
     }
 

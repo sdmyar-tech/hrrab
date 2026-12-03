@@ -212,7 +212,7 @@ class LamaranController extends Controller
             'diverifikasi_pada' => now(),
         ]);
 
-        return redirect()->back()->with('success', 'Data pelamar diverifikasi. Silakan jadwalkan Interview 1 (Kepala SDM).');
+        return redirect()->back()->with('success', 'Data pelamar diverifikasi. Silakan jadwalkan Interview 1.');
     }
 
     public function verifikasiTolak(Request $request, Lamaran $lamaran): RedirectResponse
