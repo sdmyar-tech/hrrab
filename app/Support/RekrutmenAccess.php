@@ -193,6 +193,29 @@ class RekrutmenAccess
         return self::canLihatSemua($user);
     }
 
+    /**
+     * Bagian yang lamarannya boleh dilihat pengguna tanpa hak lihat-semua: bagiannya sendiri (penugasan aktif / data
+     * kepegawaian) ditambah bagian yang dipimpin. Kosong → ['__none__'] agar query tidak mengembalikan apa pun.
+     *
+     * @return list<string>
+     */
+    public static function unitLamaran(User $user): array
+    {
+        return array_values(array_unique([...$user->unitsAktif(), ...$user->unitsDipimpin()])) ?: ['__none__'];
+    }
+
+    /** Batasi query Lamaran ke bagian pengguna (lowongan bagian itu, atau kandidat internal tanpa lowongan yang tujuannya bagian itu). */
+    public static function scopeLamaran(Builder $query, User $user): Builder
+    {
+        if (self::canLihatSemua($user)) {
+            return $query;
+        }
+        $units = self::unitLamaran($user);
+
+        return $query->where(fn ($q) => $q->whereHas('lowongan', fn ($l) => $l->whereIn('unit_kerja', $units))
+            ->orWhere(fn ($t) => $t->whereNull('lowongan_id')->whereIn('unit_kerja_tujuan', $units)));
+    }
+
     public static function scopeUnitKerja(Builder $query, User $user, string $column = 'unit_kerja'): Builder
     {
         if (self::canLihatSemua($user)) {

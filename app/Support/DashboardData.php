@@ -157,7 +157,7 @@ class DashboardData
             $tugas[] = ['label' => $user->isPembina() ? 'Review formasi SMK' : 'Review pengajuan formasi', 'jumlah' => $formasi, 'url' => route('admin.pengajuan-formasi.index'), 'ikon' => 'bi-person-plus'];
         }
         if (RekrutmenAccess::canReview($user)) {
-            $tugas[] = ['label' => 'Verifikasi lamaran baru', 'jumlah' => Lamaran::where('status', Lamaran::STATUS_MENUNGGU_VERIFIKASI)->count(), 'url' => route('admin.lamaran.index'), 'ikon' => 'bi-file-earmark-check'];
+            $tugas[] = ['label' => 'Verifikasi lamaran baru', 'jumlah' => RekrutmenAccess::scopeLamaran(Lamaran::where('status', Lamaran::STATUS_MENUNGGU_VERIFIKASI), $user)->count(), 'url' => route('admin.lamaran.index'), 'ikon' => 'bi-file-earmark-check'];
         }
         if ($user->bisaMenginterview()) {
             $tugas[] = ['label' => 'Isi hasil interview', 'jumlah' => InterviewJadwal::where('interviewer_id', $user->id)->where('status', InterviewJadwal::STATUS_TERJADWAL)

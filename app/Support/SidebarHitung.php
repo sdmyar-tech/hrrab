@@ -38,7 +38,7 @@ class SidebarHitung
                 ->filter(fn ($f) => RekrutmenAccess::canReviewFormasi($user, $f))->count();
         }
         if (RekrutmenAccess::canReview($user)) {
-            $hitung['lamaran'] = Lamaran::where('status', Lamaran::STATUS_MENUNGGU_VERIFIKASI)->count();
+            $hitung['lamaran'] = RekrutmenAccess::scopeLamaran(Lamaran::where('status', Lamaran::STATUS_MENUNGGU_VERIFIKASI), $user)->count();
         }
         // Sekali sehari (siapa pun yang membuka aplikasi): buat evaluasi yang baru masuk H-30 — tidak bergantung cron.
         // (kunci v2: ikut memastikan penilai/pemutus yang berlaku sudah menerima notifikasi tugas)

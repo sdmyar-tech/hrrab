@@ -154,15 +154,7 @@ class LamaranController extends Controller
             'lowongan',
         ]);
 
-        if (! RekrutmenAccess::canLihatSemua($user)) {
-            $units = $user->unitsDipimpinUntukQuery();
-            $query->where(function ($q) use ($units) {
-                $q->whereHas('lowongan', fn ($l) => $l->whereIn('unit_kerja', $units))
-                    ->orWhere(fn ($t) => $t->whereNull('lowongan_id')->whereIn('unit_kerja_tujuan', $units));
-            });
-        }
-
-        return $query;
+        return RekrutmenAccess::scopeLamaran($query, $user);
     }
 
     private function filteredQuery(Request $request, User $user)
@@ -1004,8 +996,8 @@ class LamaranController extends Controller
         $terlibat = $lamaran->interviewJadwals()->where('interviewer_id', $user->id)->exists()
             || $lamaran->screeningOnboardings()->where('kepala_id', $user->id)->exists();
 
-        if (! $terlibat && ! $user->memimpinUnit($lamaran->unitKerjaTujuan())) {
-            abort(403, 'Anda hanya bisa melihat lamaran divisi Anda sendiri.');
+        if (! $terlibat && ! in_array($lamaran->unitKerjaTujuan(), RekrutmenAccess::unitLamaran($user), true)) {
+            abort(403, 'Anda hanya bisa melihat lamaran bagian Anda sendiri.');
         }
     }
 
