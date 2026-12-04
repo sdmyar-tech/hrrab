@@ -137,6 +137,49 @@ class InterviewFlow
         };
     }
 
+    /** Lama interview yang dianggap bila jam selesai kosong (untuk cek bentrok). */
+    public const DURASI_ANGGAPAN = 30;
+
+    /**
+     * Interview TERJADWAL milik interviewer yang sama, tanggal sama, dan jamnya tumpang tindih dengan rentang baru.
+     * Jam selesai kosong dianggap mulai + 30 menit. $kecuali = id jadwal yang sedang diubah.
+     */
+    public static function bentrok(int $interviewerId, string $tanggal, string $mulai, ?string $selesai = null, ?int $kecuali = null): ?InterviewJadwal
+    {
+        $menit = function (?string $jam): ?int {
+            if (! $jam || ! preg_match('/^(\d{1,2}):(\d{2})/', $jam, $m)) {
+                return null;
+            }
+
+            return (int) $m[1] * 60 + (int) $m[2];
+        };
+        $awal = $menit($mulai);
+        if ($awal === null) {
+            return null;
+        }
+        $akhir = $menit($selesai) ?? $awal + self::DURASI_ANGGAPAN;
+
+        return InterviewJadwal::with('lamaran.dataPelamar', 'lamaran.dataPegawai')
+            ->where('interviewer_id', $interviewerId)
+            ->whereDate('tanggal', $tanggal)
+            ->where('status', InterviewJadwal::STATUS_TERJADWAL)
+            ->when($kecuali, fn ($q) => $q->whereKeyNot($kecuali))
+            ->get()
+            ->first(function (InterviewJadwal $j) use ($menit, $awal, $akhir) {
+                $a = $menit($j->waktu_mulai);
+                $z = $menit($j->waktu_selesai) ?? $a + self::DURASI_ANGGAPAN;
+
+                return $a !== null && $a < $akhir && $awal < $z;
+            });
+    }
+
+    /** "Interview 1 Budi Santoso, 08:00–08:30" untuk pesan bentrok. */
+    public static function ringkasBentrok(InterviewJadwal $j): string
+    {
+        return $j->tahapLabel() . ' ' . ($j->lamaran?->namaKandidat() ?? 'kandidat lain') . ', ' . substr((string) $j->waktu_mulai, 0, 5)
+            . ($j->waktu_selesai ? '–' . substr((string) $j->waktu_selesai, 0, 5) : '');
+    }
+
     /** Jadwal (tanggal/jam/lokasi/catatan) boleh diubah selama interview belum selesai. Admin: kapan saja. */
     public static function bisaUbahJadwal(User $user, InterviewJadwal $jadwal): bool
     {

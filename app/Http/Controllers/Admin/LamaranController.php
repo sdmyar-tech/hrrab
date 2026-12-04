@@ -298,11 +298,25 @@ class LamaranController extends Controller
         ]);
 
         $interviewer = User::findOrFail($validated['interviewer_id']);
+        $peringatan = $this->cekBentrok($interviewer, $validated['tanggal'], $validated['waktu_mulai'], $validated['waktu_selesai'] ?? null);
         $tahap = (int) $validated['tahap_interview'];
         unset($validated['interviewer_id'], $validated['tahap_interview']);
         $jadwal = $this->buatJadwal($lamaran, $tahap, $interviewer, $validated);
 
-        return redirect()->back()->with('success', "Jadwal {$jadwal->tahapLabel()} berhasil dibuat dengan interviewer {$interviewer->name}.");
+        return redirect()->back()->with('success', "Jadwal {$jadwal->tahapLabel()} berhasil dibuat dengan interviewer {$interviewer->name}." . $peringatan);
+    }
+
+    /**
+     * Jadwal interviewer BOLEH tumpang tindih (keputusan pengguna 2026-12-04) — tidak pernah ditolak.
+     * Hanya mengembalikan teks peringatan untuk pesan sukses agar penjadwal tahu ada jadwal lain di jam itu.
+     */
+    private function cekBentrok(User $interviewer, string $tanggal, string $mulai, ?string $selesai, ?int $kecuali = null): string
+    {
+        $bentrok = InterviewFlow::bentrok($interviewer->id, $tanggal, $mulai, $selesai, $kecuali);
+
+        return $bentrok
+            ? " Info: {$interviewer->name} juga punya jadwal di jam itu (" . InterviewFlow::ringkasBentrok($bentrok) . ').'
+            : '';
     }
 
     /**
@@ -467,9 +481,17 @@ class LamaranController extends Controller
         if (($validated['status'] ?? null) === InterviewJadwal::STATUS_TERJADWAL && $interview->status !== InterviewJadwal::STATUS_TERJADWAL) {
             $validated += ['hasil_status' => null, 'catatan_hasil' => null, 'diisi_oleh' => null, 'diisi_pada' => null];
         }
+
+        // Cek bentrok hanya bila waktu/interviewer berubah dan jadwal tetap berjalan (ubah lokasi/catatan saja tidak dicek).
+        $interviewerBaru = (int) ($validated['interviewer_id'] ?? $interview->interviewer_id);
+        $berubah = $dipindah || $interviewerBaru !== $interview->interviewer_id
+            || ($validated['waktu_selesai'] ?? null) !== ($interview->waktu_selesai ? substr((string) $interview->waktu_selesai, 0, 5) : null);
+        $peringatan = $berubah && ($validated['status'] ?? $interview->status) === InterviewJadwal::STATUS_TERJADWAL
+            ? $this->cekBentrok(User::findOrFail($interviewerBaru), $validated['tanggal'], $validated['waktu_mulai'], $validated['waktu_selesai'] ?? null, $interview->id)
+            : '';
         $interview->update($validated);
 
-        return redirect()->back()->with('success', "Jadwal {$interview->tahapLabel()} berhasil diperbarui.");
+        return redirect()->back()->with('success', "Jadwal {$interview->tahapLabel()} berhasil diperbarui." . $peringatan);
     }
 
     public function interviewCancel(Request $request, Lamaran $lamaran, InterviewJadwal $interview): RedirectResponse
