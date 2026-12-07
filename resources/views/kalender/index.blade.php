@@ -4,7 +4,6 @@
 
 @section('content')
 @php
-    $hariKerja = config('hrrab.hari_kerja', [1, 2, 3, 4, 5]);
     $sebelum = $bulan->copy()->subMonth();
     $sesudah = $bulan->copy()->addMonth();
     // Agenda bulan ini (untuk daftar di HP & kolom samping): tanggal merah + cuti/izin saya.
@@ -45,6 +44,17 @@
                         <x-badge tone="neutral" icon="bi-briefcase" class="ms-auto">{{ $hariKerjaBulan }} hari kerja</x-badge>
                     </div>
 
+                    @if (Auth::user()->dataPegawai)
+                        <p class="kl-jadwal">
+                            <i class="bi bi-clock" aria-hidden="true"></i>
+                            @if ($jadwal)
+                                Jam kerja Anda: <strong>{{ $jadwal->ringkas() }}</strong>
+                            @else
+                                Jam kerja Anda belum diatur di Absensi, sehingga dipakai hari kerja bawaan yayasan.
+                            @endif
+                        </p>
+                    @endif
+
                     <div class="kl-grid" role="grid" aria-label="Kalender {{ $bulan->translatedFormat('F Y') }}">
                         @foreach (['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'] as $i => $nama)
                             <div class="kl-hari-nama {{ in_array($i + 1, $hariKerja, true) ? '' : 'libur' }}" role="columnheader">{{ $nama }}</div>
@@ -54,6 +64,7 @@
                                 $iso = $t->toDateString();
                                 $l = $libur->get($iso);
                                 $merah = $l && $l->aktif;
+                                $jam = ! $merah && $t->month === $bulan->month ? $jadwal?->jamPada($t) : null;
                                 $kelas = collect([
                                     $t->month !== $bulan->month ? 'luar' : null,
                                     ! in_array($t->dayOfWeekIso, $hariKerja, true) ? 'akhir-pekan' : null,
@@ -66,6 +77,9 @@
                                 @if ($t->isToday()) aria-current="date" @endif
                                 @if ($bisaKelola && ! $l) title="Klik untuk menjadikan tanggal merah" tabindex="0" @endif>
                                 <span class="kl-angka">{{ $t->day }}</span>
+                                @if ($jam)
+                                    <span class="kl-jam" title="Jam kerja">{{ $jam['masuk'] }}–{{ $jam['pulang'] }}</span>
+                                @endif
                                 @if ($l)
                                     <span class="kl-chip {{ $l->aktif ? 'libur' : 'libur-mati' }}" title="{{ $l->nama }} — {{ $l->jenisLabel() }}{{ $l->aktif ? '' : ' (dinonaktifkan: tetap masuk)' }}">{{ $l->nama }}</span>
                                 @endif
@@ -245,6 +259,9 @@
     .kl-judul { margin: 0; font-size: var(--hr-text-xl); font-weight: var(--hr-weight-bold); color: var(--admin-heading); }
     .kl-judul-kecil { font-size: var(--hr-text-base); }
     .kl-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
+    .kl-jadwal { margin: 0; padding: var(--hr-space-2) var(--hr-space-4); font-size: var(--hr-text-sm); color: var(--admin-muted); border-bottom: 1px solid var(--admin-border); }
+    .kl-jadwal strong { color: var(--admin-heading); }
+    .kl-jam { font-size: var(--hr-text-xs); color: var(--admin-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .kl-hari-nama { padding: var(--hr-space-2); font-size: var(--hr-text-xs); font-weight: var(--hr-weight-semibold); letter-spacing: .04em; text-transform: uppercase; color: var(--admin-muted); border-bottom: 1px solid var(--admin-border); background: var(--admin-surface-soft); }
     .kl-hari-nama.libur { color: var(--hr-danger); }
     .kl-sel { min-height: 104px; min-width: 0; padding: var(--hr-space-1) var(--hr-space-2) var(--hr-space-2); border-right: 1px solid var(--admin-border); border-bottom: 1px solid var(--admin-border); display: flex; flex-direction: column; gap: 3px; overflow: hidden; transition: background-color var(--hr-durasi) var(--hr-easing); }
@@ -287,6 +304,7 @@
         .kl-angka { width: 26px; height: 26px; font-size: var(--hr-text-xs); flex-basis: 100%; max-width: 26px; margin-inline: auto; }
         .kl-chip { width: 6px; height: 6px; padding: 0; border-radius: 50%; font-size: 0; border-width: 0; }
         .kl-chip.menunggu { border: 1px dashed var(--hr-info); background: transparent; }
+        .kl-jam { display: none; }
         .kl-hari-nama { padding: var(--hr-space-2) 0; text-align: center; font-size: .625rem; }
     }
 </style>

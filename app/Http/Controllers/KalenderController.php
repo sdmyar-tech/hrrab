@@ -50,15 +50,15 @@ class KalenderController extends Controller
                     }
                 });
             PengajuanIzinKeluar::where('data_pegawai_id', $pegawai->id)->bertumpuk($awalGrid->toDateString(), $akhirGrid->toDateString())->get()
-                ->each(function (PengajuanIzinKeluar $i) use (&$agenda, $awalGrid, $akhirGrid) {
+                ->each(function (PengajuanIzinKeluar $i) use (&$agenda, $awalGrid, $akhirGrid, $pegawai) {
                     $teks = match (true) {
                         $i->isHarian() => 'Izin ' . mb_strtolower($i->keperluanLabel()),
                         $i->isTelat() => 'Izin telat s/d ' . $i->jamTiba(),
                         default => 'Izin keluar ' . substr((string) $i->jam_keluar, 0, 5),
                     };
                     foreach (CarbonPeriod::create($i->tanggal->max($awalGrid), $i->tanggalAkhir()->min($akhirGrid)) as $t) {
-                        // Izin tidak masuk hanya ditandai di hari kerja (Sabtu–Minggu/tanggal merah tidak dihitung).
-                        if (! $i->isHarian() || Kalender::isHariKerja($t)) {
+                        // Izin tidak masuk hanya ditandai di hari kerja pegawai (di luar jadwal/tanggal merah tidak dihitung).
+                        if (! $i->isHarian() || Kalender::isHariKerja($t, $pegawai)) {
                             $agenda[$t->toDateString()][] = ['jenis' => 'izin', 'teks' => $teks, 'menunggu' => $i->isPending()];
                         }
                     }
@@ -72,7 +72,10 @@ class KalenderController extends Controller
             'hari' => CarbonPeriod::create($awalGrid, $akhirGrid),
             'libur' => $libur,
             'agenda' => $agenda,
-            'hariKerjaBulan' => Kalender::jumlahHariKerja($bulan, $bulan->copy()->endOfMonth()),
+            // Hari & jam kerja mengikuti Atur Jam Kerja di Absensi milik yang login (bawaan yayasan bila belum diatur).
+            'jadwal' => $user->dataPegawai?->jadwalKerja,
+            'hariKerja' => Kalender::hariKerja($user->dataPegawai),
+            'hariKerjaBulan' => Kalender::jumlahHariKerja($bulan, $bulan->copy()->endOfMonth(), $user->dataPegawai),
             'tahun' => $tahun,
             'daftarTahun' => HariLibur::whereYear('tanggal', $tahun)->orderBy('tanggal')->get(),
             'bisaKelola' => $user->can(Izin::KALENDER_MANAGE),

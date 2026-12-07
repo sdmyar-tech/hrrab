@@ -121,7 +121,7 @@
                             <label for="lama_cuti_display" class="mb-0">Lama cuti</label>
                             <input type="text" id="lama_cuti_display" readonly tabindex="-1" placeholder="Terisi otomatis">
                         </div>
-                        <p class="form-text mt-n2 mb-3" id="hintLewati">Sabtu–Minggu dan tanggal merah tidak dihitung sebagai hari cuti.</p>
+                        <p class="form-text mt-n2 mb-3" id="hintLewati">Hari di luar jadwal kerja Anda dan tanggal merah tidak dihitung sebagai hari cuti.</p>
 
                         <x-button type="submit" size="lg" block icon="bi-send">Ajukan Cuti</x-button>
                         <p class="small text-muted text-center mt-2 mb-0">Diajukan hari ini, {{ now()->translatedFormat('d F Y') }}.</p>
@@ -148,7 +148,7 @@
                 <x-card title="Ketentuan" icon="bi-info-circle">
                     <ul class="hr-daftar-info">
                         <li><i class="bi bi-calendar-week" aria-hidden="true"></i>Cuti biasa diajukan paling lambat <strong>7 hari</strong> sebelum tanggal mulai. Cuti mendadak (duka, melahirkan, bencana) boleh mulai hari ini.</li>
-                        <li><i class="bi bi-calendar-x" aria-hidden="true"></i>Lama cuti dihitung <strong>hari kerja</strong>: Sabtu–Minggu dan tanggal merah dilewati. Contoh: cuti 2 hari mulai Jumat = Jumat &amp; Senin.</li>
+                        <li><i class="bi bi-calendar-x" aria-hidden="true"></i>Lama cuti dihitung <strong>hari kerja</strong> sesuai jadwal kerja Anda: hari di luar jadwal dan tanggal merah dilewati. Contoh: cuti 2 hari mulai Jumat = Jumat &amp; {{ in_array(6, \App\Support\Kalender::hariKerja($pegawai), true) ? 'Sabtu' : 'Senin' }}.</li>
                         <li><i class="bi bi-arrow-repeat" aria-hidden="true"></i>Maksimal <strong>{{ $maxPengajuanTahunan }} kali</strong> per tahun dan tidak boleh bentrok dengan cuti lain (minimal jeda 1 hari).</li>
                         <li><i class="bi bi-person-check" aria-hidden="true"></i>Pengganti tugas ditentukan penyetuju tahap pertama saat menyetujui pengajuan.</li>
                     </ul>
@@ -222,8 +222,8 @@
         const MAKS_TAHUNAN = @json($maxPerRequest);
         const TEKS_LEWATI = hintLewati.textContent;
 
-        // Hari kerja & libur sama dengan App\Support\Kalender di server (tanggal merah dari menu Kalender).
-        const HARI_KERJA = @json(config('hrrab.hari_kerja'));
+        // Hari kerja & libur sama dengan App\Support\Kalender di server (jadwal absensi pegawai; tanggal merah dari menu Kalender).
+        const HARI_KERJA = @json(\App\Support\Kalender::hariKerja($pegawai));
         const LIBUR = @json(config('hrrab.hari_libur'));
         const keIso = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
         const dariIso = (s) => new Date(s + 'T00:00:00');

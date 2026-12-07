@@ -269,7 +269,7 @@ class IzinKeluarController extends Controller
     }
 
     /**
-     * Izin tidak masuk 1 hari atau lebih. Lama dihitung hari kerja (Sabtu–Minggu & tanggal merah dilewati, sama seperti cuti).
+     * Izin tidak masuk 1 hari atau lebih. Lama dihitung hari kerja pegawai (di luar jadwal & tanggal merah dilewati, sama seperti cuti).
      *
      * @return array<string, mixed>|string  kolom siap simpan, atau pesan galat
      */
@@ -292,9 +292,9 @@ class IzinKeluarController extends Controller
             'tanggal_selesai.before_or_equal' => 'Rentang izin tidak masuk paling panjang ' . self::MAKS_RENTANG_HARIAN . ' hari. Untuk lebih lama, ajukan cuti.',
         ] + self::PESAN_KEPERLUAN);
 
-        $lama = Kalender::jumlahHariKerja(Carbon::parse($validated['tanggal']), Carbon::parse($validated['tanggal_selesai']));
+        $lama = Kalender::jumlahHariKerja(Carbon::parse($validated['tanggal']), Carbon::parse($validated['tanggal_selesai']), $pegawai);
         if ($lama < 1) {
-            return 'Rentang tanggal yang dipilih tidak berisi hari kerja (semuanya Sabtu–Minggu atau tanggal merah).';
+            return 'Rentang tanggal yang dipilih tidak berisi hari kerja Anda (semuanya di luar jadwal kerja atau tanggal merah).';
         }
         if ($pegawai->pengajuanIzinKeluars()->bertumpuk($validated['tanggal'], $validated['tanggal_selesai'])->exists()) {
             return 'Sudah ada izin lain (menunggu/disetujui) pada rentang tanggal itu.';

@@ -101,7 +101,7 @@
                                 <label for="lama_izin_display" class="mb-0">Lama izin</label>
                                 <input type="text" id="lama_izin_display" readonly tabindex="-1" placeholder="Terisi otomatis">
                             </div>
-                            <p class="form-text mt-n2 mb-3" id="hintLewati">Sabtu–Minggu dan tanggal merah tidak dihitung.</p>
+                            <p class="form-text mt-n2 mb-3" id="hintLewati">Hari di luar jadwal kerja Anda dan tanggal merah tidak dihitung.</p>
                         </div>
 
                         <x-button type="submit" size="lg" block icon="bi-send">Ajukan Izin</x-button>
@@ -120,7 +120,7 @@
                     <ul class="hr-daftar-info">
                         <li><i class="bi bi-phone" aria-hidden="true"></i><strong>Izin keluar:</strong> diajukan sebelum keluar (jam keluar paling awal jam saat ini). Setelah disetujui, buka tiket dari riwayat di bawah lalu tunjukkan layarnya ke security — tangkapan layar tidak berlaku.</li>
                         <li><i class="bi bi-clock-history" aria-hidden="true"></i><strong>Izin telat masuk:</strong> tidak sempat izin dulu (mis. ban pecah di jalan)? Boleh diajukan paling lambat <strong>{{ $maksJamMundur }} jam</strong> setelah tiba. Setelah disetujui, telat sampai jam tiba tercatat "Telat Izin".</li>
-                        <li><i class="bi bi-calendar-x" aria-hidden="true"></i><strong>Izin tidak masuk:</strong> dihitung hari kerja (Sabtu–Minggu &amp; tanggal merah dilewati). Setelah disetujui tercatat Izin/Sakit/Dinas Luar di absensi. Izin sakit boleh diajukan paling lambat {{ $maksMundurSakit }} hari setelah tanggal sakit.</li>
+                        <li><i class="bi bi-calendar-x" aria-hidden="true"></i><strong>Izin tidak masuk:</strong> dihitung hari kerja sesuai jadwal kerja Anda (hari di luar jadwal &amp; tanggal merah dilewati). Setelah disetujui tercatat Izin/Sakit/Dinas Luar di absensi. Izin sakit boleh diajukan paling lambat {{ $maksMundurSakit }} hari setelah tanggal sakit.</li>
                         <li><i class="bi bi-thermometer-half" aria-hidden="true"></i>Keperluan <strong>Sakit</strong> hanya untuk izin telat masuk dan izin tidak masuk.</li>
                     </ul>
                 </x-card>
@@ -199,8 +199,8 @@
         const jamKembali = document.getElementById('jam_kembali');
         const labelKembali = document.querySelector('label[for="jam_kembali"]');
 
-        // Hari kerja & libur sama dengan App\Support\Kalender di server (tanggal merah dari menu Kalender).
-        const HARI_KERJA = @json(config('hrrab.hari_kerja'));
+        // Hari kerja & libur sama dengan App\Support\Kalender di server (jadwal absensi pegawai; tanggal merah dari menu Kalender).
+        const HARI_KERJA = @json(\App\Support\Kalender::hariKerja(auth()->user()->dataPegawai));
         const LIBUR = @json(config('hrrab.hari_libur'));
         const keIso = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
         const dariIso = (s) => new Date(s + 'T00:00:00');

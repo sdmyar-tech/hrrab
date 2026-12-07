@@ -118,12 +118,12 @@ class PengajuanCutiController extends Controller
             'tanggal_selesai.after_or_equal' => 'Tanggal selesai tidak boleh sebelum tanggal mulai.',
         ]);
 
-        // Semua jenis cuti dihitung hari kerja: Sabtu–Minggu & tanggal merah (menu Kalender) tidak memotong jatah.
-        $lamaCuti = Kalender::jumlahHariKerja(Carbon::parse($validated['tanggal_mulai']), Carbon::parse($validated['tanggal_selesai']));
+        // Semua jenis cuti dihitung hari kerja pegawai (jadwal absensi): di luar jadwal & tanggal merah tidak memotong jatah.
+        $lamaCuti = Kalender::jumlahHariKerja(Carbon::parse($validated['tanggal_mulai']), Carbon::parse($validated['tanggal_selesai']), $pegawai);
         if ($lamaCuti < 1) {
             return redirect()->back()->withInput()->with(
                 'error',
-                'Rentang tanggal yang dipilih tidak berisi hari kerja (semuanya Sabtu–Minggu atau tanggal merah).'
+                'Rentang tanggal yang dipilih tidak berisi hari kerja Anda (semuanya di luar jadwal kerja atau tanggal merah).'
             );
         }
 

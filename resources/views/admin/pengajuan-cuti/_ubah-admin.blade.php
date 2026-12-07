@@ -57,7 +57,7 @@
                 <label class="form-label" for="ubah-keterangan">Keterangan Pemohon</label>
                 <textarea name="keterangan" id="ubah-keterangan" rows="2" class="form-control form-control-sm" maxlength="1000">{{ old('keterangan', $pengajuanCuti->keterangan) }}</textarea>
             </div>
-            {{-- Hasil kalkulasi otomatis (hari kerja, Sabtu–Minggu & tanggal merah dilewati): read-only, di akhir isian. --}}
+            {{-- Hasil kalkulasi otomatis (hari kerja pegawai; di luar jadwal & tanggal merah dilewati): read-only, di akhir isian. --}}
             <div class="col-12">
                 <label class="form-label" for="ubah-lama">Lama cuti <span class="hr-field-opsional">(otomatis)</span></label>
                 <input type="text" id="ubah-lama" class="form-control form-control-sm" readonly tabindex="-1" value="{{ $pengajuanCuti->lama_cuti }} hari kerja">
@@ -76,7 +76,7 @@
     <script>
         (function () {
             const mulai = document.getElementById('ubah-mulai'), selesai = document.getElementById('ubah-selesai'), hasil = document.getElementById('ubah-lama');
-            const HARI_KERJA = @json(config('hrrab.hari_kerja')), LIBUR = @json(config('hrrab.hari_libur'));
+            const HARI_KERJA = @json(\App\Support\Kalender::hariKerja($pengajuanCuti->dataPegawai)), LIBUR = @json(config('hrrab.hari_libur'));
             const iso = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
             function hitung() {
                 if (! mulai.value || ! selesai.value || selesai.value < mulai.value) { hasil.value = ''; return; }

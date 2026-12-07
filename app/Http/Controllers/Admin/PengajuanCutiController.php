@@ -217,7 +217,7 @@ class PengajuanCutiController extends Controller
             'kategori_cuti_besar' => $v['jenis_cuti'] === PengajuanCuti::JENIS_BESAR ? $v['kategori_cuti_besar'] : null,
             'pengganti_nama' => PengajuanCuti::gabungPengganti($v['pengganti_nama'] ?? []),
             // Lama cuti selalu otomatis (hari kerja, sama dengan pengajuan pegawai), tidak diisi manual.
-            'lama_cuti' => max(1, Kalender::jumlahHariKerja(Carbon::parse($v['tanggal_mulai']), Carbon::parse($v['tanggal_selesai']))),
+            'lama_cuti' => max(1, Kalender::jumlahHariKerja(Carbon::parse($v['tanggal_mulai']), Carbon::parse($v['tanggal_selesai']), $pengajuanCuti->dataPegawai)),
             ...PengajuanWorkflow::statusAdmin($pengajuanCuti, $v['status'], $v['current_level'] ?? null, Auth::user()),
         ]);
 

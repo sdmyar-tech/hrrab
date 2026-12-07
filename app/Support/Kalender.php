@@ -2,18 +2,27 @@
 
 namespace App\Support;
 
+use App\Models\DataPegawai;
 use Carbon\Carbon;
 use Carbon\CarbonInterface;
 
 /**
  * Kalender kerja yayasan: satu sumber perhitungan tanggal (onboarding, kontrak, interview, cuti).
- * Hari kerja diatur di config/hrrab.php (default Senin–Jumat) beserta daftar tanggal libur.
+ * Hari kerja bawaan diatur di config/hrrab.php (default Senin–Jumat) beserta daftar tanggal libur.
+ * Bila pegawai disebutkan (cuti, izin, kalender), hari kerjanya mengikuti Atur Jam Kerja di Absensi —
+ * mis. yang jadwalnya sampai Sabtu, Sabtu terhitung hari kerja.
  */
 class Kalender
 {
-    public static function isHariKerja(CarbonInterface $tanggal): bool
+    /** @return array<int, int> hari kerja ISO (1 = Senin): jadwal absensi pegawai, atau bawaan yayasan bila belum diatur. */
+    public static function hariKerja(?DataPegawai $pegawai = null): array
     {
-        return in_array($tanggal->dayOfWeekIso, config('hrrab.hari_kerja', [1, 2, 3, 4, 5]), true)
+        return $pegawai?->jadwalKerja?->hariKerja() ?? config('hrrab.hari_kerja', [1, 2, 3, 4, 5]);
+    }
+
+    public static function isHariKerja(CarbonInterface $tanggal, ?DataPegawai $pegawai = null): bool
+    {
+        return in_array($tanggal->dayOfWeekIso, self::hariKerja($pegawai), true)
             && ! in_array($tanggal->toDateString(), config('hrrab.hari_libur', []), true);
     }
 
@@ -45,11 +54,11 @@ class Kalender
         return $hasil;
     }
 
-    public static function jumlahHariKerja(CarbonInterface $mulai, CarbonInterface $selesai): int
+    public static function jumlahHariKerja(CarbonInterface $mulai, CarbonInterface $selesai, ?DataPegawai $pegawai = null): int
     {
         $jumlah = 0;
         for ($t = Carbon::parse($mulai)->startOfDay(); $t->lte($selesai); $t->addDay()) {
-            $jumlah += self::isHariKerja($t) ? 1 : 0;
+            $jumlah += self::isHariKerja($t, $pegawai) ? 1 : 0;
         }
 
         return $jumlah;

@@ -169,7 +169,7 @@ class IzinKeluarController extends Controller
         // Kolom milik jenis lain dikosongkan; lama izin tidak masuk dihitung ulang dalam hari kerja.
         $kolomJenis = match (true) {
             $harian => ['jam_keluar' => null, 'jam_kembali' => null, 'kode_tiket' => null,
-                'lama_hari' => Kalender::jumlahHariKerja(Carbon::parse($v['tanggal']), Carbon::parse($v['tanggal_selesai']))],
+                'lama_hari' => Kalender::jumlahHariKerja(Carbon::parse($v['tanggal']), Carbon::parse($v['tanggal_selesai']), $izinKeluar->dataPegawai)],
             $telat => ['jam_keluar' => null, 'tanggal_selesai' => null, 'lama_hari' => null, 'kode_tiket' => null],
             default => ['tanggal_selesai' => null, 'lama_hari' => null, 'jam_kembali' => $tidakKembali ? null : $v['jam_kembali']],
         };
