@@ -73,6 +73,52 @@ final class FilterDaftar
         return $this;
     }
 
+    /** Nilai filter Status khusus halaman persetujuan. */
+    public const TUGAS = 'perlu_saya';
+
+    public const SEMUA = 'semua';
+
+    /**
+     * Filter Status untuk daftar persetujuan: bila ada yang menunggu tindakan pengguna ($idTugas), bawaannya HANYA itu
+     * (pilihan "Semua status" tetap tersedia); bila tidak ada, bawaannya semua seperti filter biasa.
+     *
+     * @param  array<string, string>  $opsi  nilai status => label
+     * @param  list<int>  $idTugas  id baris yang bisa diproses pengguna ini
+     */
+    public function statusTugas(array $opsi, array $idTugas, string $labelTugas = 'Perlu persetujuan saya'): self
+    {
+        if (! $idTugas) {
+            return $this->pilihan('status', 'Status', $opsi);
+        }
+
+        return $this->pilihan(
+            'status',
+            'Status',
+            [self::TUGAS => $labelTugas . ' (' . count($idTugas) . ')', self::SEMUA => 'Semua status'] + $opsi,
+            fn ($query, string $nilai) => match ($nilai) {
+                self::TUGAS => $query->whereKey($idTugas),
+                self::SEMUA => $query,
+                default => $query->where('status', $nilai),
+            },
+            bawaan: self::TUGAS,
+        );
+    }
+
+    /** Daftar sedang dibatasi ke yang menunggu tindakan pengguna? */
+    public function hanyaTugas(): bool
+    {
+        return $this->nilai('status') === self::TUGAS;
+    }
+
+    /**
+     * Permintaan dengan status "semua" bila status tidak dipilih — untuk kartu angka & ekspor, yang tidak ikut
+     * dibatasi tampilan bawaan.
+     */
+    public static function semuaStatus(Request $request, bool $paksa = false): Request
+    {
+        return ! $paksa && $request->filled('status') ? $request : $request->duplicate(['status' => self::SEMUA] + $request->query());
+    }
+
     /**
      * Filter Bagian (parameter `bagian`). $kolom = kolom bagian pada tabel utama, atau Closure($query, $nilai) bila lewat relasi.
      * Opsi mengikuti lingkup pengguna (kepala bagian hanya bagian yang dipimpin).

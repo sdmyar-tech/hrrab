@@ -62,7 +62,7 @@ class LamaranController extends Controller
         }
 
         // Kartu angka (baca-saja): saringan yang sama tanpa status.
-        $perStatus = $this->filteredQuery($request->duplicate($request->except('status')), $user)->toBase()
+        $perStatus = $this->filteredQuery(FilterDaftar::semuaStatus($request, paksa: true), $user)->toBase()
             ->selectRaw('lamarans.status as status_hitung, count(*) as jumlah')->groupBy('lamarans.status')->pluck('jumlah', 'status_hitung');
         $hitungStatus = ['semua' => (int) $perStatus->sum()] + collect([
             Lamaran::STATUS_MENUNGGU_VERIFIKASI, Lamaran::STATUS_PROSES, Lamaran::STATUS_DITERIMA, Lamaran::STATUS_DITOLAK, Lamaran::STATUS_DIBATALKAN,
@@ -83,7 +83,7 @@ class LamaranController extends Controller
         /** @var User $user */
         $user = Auth::user();
 
-        $lamarans = $this->filteredQuery($request, $user)
+        $lamarans = $this->filteredQuery(FilterDaftar::semuaStatus($request), $user)
             ->with(['interviewJadwals', 'diverifikasiOleh', 'diputuskanOleh'])->orderBy('id')->get();
 
         $headers = [
@@ -125,10 +125,18 @@ class LamaranController extends Controller
         /** @var User $user */
         $user = Auth::user();
 
-        $lamarans = $this->filteredQuery($request, $user)
+        $lamarans = $this->filteredQuery(FilterDaftar::semuaStatus($request), $user)
             ->with(['interviewJadwals.interviewer', 'screeningOnboardings', 'kontrakJadwals'])->orderBy('id')->get();
 
         return ExcelExporter::downloadMultiSheet(ExcelExporter::namaFile('jadwal-rekrutmen'), EksporController::sheetJadwal($lamarans));
+    }
+
+    /** @return list<int> lamaran yang berkasnya menunggu verifikasi pengguna (sama dengan angka badge sidebar) */
+    private function idTugas(User $user): array
+    {
+        return RekrutmenAccess::canReview($user)
+            ? $this->dasar($user)->where('status', Lamaran::STATUS_MENUNGGU_VERIFIKASI)->get()->modelKeys()
+            : [];
     }
 
     /** Definisi filter halaman ini (dipakai daftar & ekspor). */
@@ -140,10 +148,10 @@ class LamaranController extends Controller
 
         return FilterDaftar::untuk($request)
             ->cari(['dataPelamar.nama_lengkap', 'dataPelamar.email', 'dataPegawai.nama_lengkap', 'dataPegawai.email'], 'Cari kandidat, contoh: Budi Santoso', 'Cari lamaran menurut nama atau email kandidat')
-            ->pilihan('status', 'Status', [
+            ->statusTugas([
                 'menunggu_verifikasi' => 'Menunggu verifikasi', 'proses' => 'Dalam proses', 'diterima' => 'Diterima',
                 'ditolak' => 'Ditolak', 'dibatalkan' => 'Dibatalkan pelamar',
-            ])
+            ], $this->idTugas($user), 'Perlu verifikasi saya')
             ->pilihan('lowongan_id', 'Lowongan', $lowongan)
             ->pilihan('jalur', 'Jalur', ['umum' => 'Jalur umum (lowongan)', 'internal' => 'Jalur langsung (internal)'])
             // Bagian = bagian lowongan, atau bagian tujuan untuk kandidat internal tanpa lowongan.

@@ -88,7 +88,9 @@ class PermintaanPasswordController extends Controller
         $statusOpsi = array_map(fn ($s) => $s[0], PermintaanGantiPassword::STATUS);
         $filter = FilterDaftar::untuk($request)
             ->cari(['user.name', 'user.email', 'alasan'], 'Cari pemohon atau alasan, contoh: Siti', 'Cari permintaan menurut nama, email, atau alasan')
-            ->pilihan('status', 'Status', $statusOpsi)
+            // Ada permintaan yang bisa Anda proses → bawaannya hanya itu.
+            ->statusTugas($statusOpsi, PermintaanGantiPassword::with('user')->where('status', PermintaanGantiPassword::STATUS_PENDING)->get()
+                ->filter(fn (PermintaanGantiPassword $p) => $this->galatProses($p) === null)->modelKeys())
             ->rentangTanggal('created_at', 'Diajukan');
         $query = $filter->terapkan(PermintaanGantiPassword::with('user', 'pemroses')
             ->orderByRaw("CASE status WHEN 'pending' THEN 0 WHEN 'approved' THEN 1 ELSE 2 END")

@@ -34,7 +34,7 @@ class PengajuanLemburController extends Controller
         $pengajuanLemburs = $filter->paginasi($query);
         $bidangTabs = PengajuanWorkflow::gmTabCounts(PengajuanLembur::class, Auth::user());
         // Kartu angka: saringan yang sama tanpa status (baca-saja).
-        $hitungStatus = HitungStatus::dari($this->filteredQuery($request->duplicate($request->except('status'))));
+        $hitungStatus = HitungStatus::dari($this->filteredQuery(FilterDaftar::semuaStatus($request, paksa: true)));
 
         return view('admin.pengajuan-lembur.index', compact('pengajuanLemburs', 'bidangTabs', 'hitungStatus', 'filter') + $urut);
     }
@@ -58,7 +58,7 @@ class PengajuanLemburController extends Controller
 
     public function export(Request $request): BinaryFileResponse
     {
-        $pengajuanLemburs = $this->filteredQuery($request)->reorder('id')->get();
+        $pengajuanLemburs = $this->filteredQuery(FilterDaftar::semuaStatus($request))->reorder('id')->get();
 
         $filename = ExcelExporter::namaFile('pengajuan-lembur');
 
@@ -86,12 +86,18 @@ class PengajuanLemburController extends Controller
         return ExcelExporter::download($filename, $headers, $rows, 'Pengajuan Lembur');
     }
 
+    /** @return list<int> pengajuan di daftar ini yang menunggu persetujuan pengguna */
+    private function idTugas(Request $request): array
+    {
+        return PengajuanWorkflow::idMenunggu($this->dasar($request), Auth::user());
+    }
+
     /** Definisi filter halaman ini (dipakai daftar & ekspor): cari, status, bagian, rentang tanggal lembur. */
     private function filter(Request $request): FilterDaftar
     {
         return FilterDaftar::untuk($request)
             ->cari(['dataPegawai.nama_lengkap', 'dataPegawai.nip'], 'Cari pegawai, contoh: Siti', 'Cari pengajuan lembur menurut nama atau NIP pegawai')
-            ->pilihan('status', 'Status', ['pending' => 'Menunggu', 'approved' => 'Disetujui', 'rejected' => 'Ditolak'])
+            ->statusTugas(['pending' => 'Menunggu', 'approved' => 'Disetujui', 'rejected' => 'Ditolak'], $this->idTugas($request))
             ->bagian('unit_kerja')
             ->rentangTanggal('tanggal', 'Tanggal')
             ->pertahankan(['bidang']);

@@ -105,6 +105,12 @@
                 </p>
             @endif
             {{ $summary ?? '' }}
+            @if ($filter && $filter->hanyaTugas())
+                <p class="small text-muted mb-0">
+                    <i class="bi bi-funnel" aria-hidden="true"></i> Hanya yang menunggu tindakan Anda ·
+                    <a href="{{ request()->fullUrlWithQuery(['status' => \App\Support\FilterDaftar::SEMUA, 'page' => null]) }}">Tampilkan semua</a>
+                </p>
+            @endif
             @if ($filtered && $reset)
                 <a href="{{ $reset }}" class="btn btn-ghost btn-sm hr-filter-reset"><i class="bi bi-x-circle" aria-hidden="true"></i>Reset filter</a>
             @endif

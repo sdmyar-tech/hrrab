@@ -283,6 +283,21 @@ class PengajuanWorkflow
         };
     }
 
+    /**
+     * Id pengajuan dalam $query yang sedang menunggu tindakan $approver (dasar tampilan bawaan halaman persetujuan).
+     *
+     * @return list<int>
+     */
+    public static function idMenunggu(Builder $query, User $approver): array
+    {
+        if (! $approver->adalahPenyetuju()) {
+            return [];
+        }
+
+        return (clone $query)->where($query->qualifyColumn('status'), $query->getModel()::STATUS_PENDING)->get()
+            ->filter(fn ($p) => self::canAct($approver, $p))->modelKeys();
+    }
+
     /** Kolom yang di-update saat $approver menyetujui tahap saat ini (sudah lolos canAct()). */
     public static function approvalUpdates(User $approver, PengajuanCuti|PengajuanLembur|PengajuanIzinKeluar $pengajuan): array
     {

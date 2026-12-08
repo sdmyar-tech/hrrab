@@ -6,7 +6,7 @@
 @php
     $adaFilter = $filter->adaFilter();
     $reset = $filter->urlReset();
-    $statusAktif = (string) request('status');
+    $statusAktif = $filter->hanyaTugas() ? null : (request('status') === \App\Support\FilterDaftar::SEMUA ? '' : (string) request('status'));
     $param = request()->except(['status', 'page']);
     // Kartu angka: klik = saring status (saringan lain tetap).
     $kartu = [
@@ -33,7 +33,7 @@
             @foreach ($kartu as [$status, $label, $angka, $ikon, $tone, $meta])
                 <div class="col-6 col-xl-3">
                     <x-stat-card :label="$label" :value="$angka" :icon="$ikon" :tone="$tone" :meta="$meta"
-                        :href="route('admin.lamaran.index', $status === '' ? $param : $param + ['status' => $status])"
+                        :href="route('admin.lamaran.index', $param + ['status' => $status === '' ? \App\Support\FilterDaftar::SEMUA : $status])"
                         @class(['hr-stat-aktif' => $statusAktif === $status]) />
                 </div>
             @endforeach

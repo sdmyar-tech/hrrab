@@ -126,7 +126,7 @@ class DashboardData
             $kartu[] = ['label' => 'Akun Login', 'nilai' => User::where('role', '!=', User::ROLE_PELAMAR)->count(), 'meta' => 'akun internal', 'ikon' => 'bi-person-lock', 'warna' => 'success', 'url' => route('admin.users.index')];
         }
         if ($user->adalahPenyetuju()) {
-            $kartu[] = ['label' => 'Menunggu Persetujuan', 'nilai' => $approvalCuti + $approvalLembur, 'meta' => "{$approvalCuti} cuti · {$approvalLembur} lembur", 'ikon' => 'bi-inbox', 'warna' => 'warning', 'url' => route($approvalCuti || ! $approvalLembur ? 'admin.pengajuan-cuti.index' : 'admin.pengajuan-lembur.index', ['status' => 'pending'])];
+            $kartu[] = ['label' => 'Menunggu Persetujuan', 'nilai' => $approvalCuti + $approvalLembur, 'meta' => "{$approvalCuti} cuti · {$approvalLembur} lembur", 'ikon' => 'bi-inbox', 'warna' => 'warning', 'url' => route($approvalCuti || ! $approvalLembur ? 'admin.pengajuan-cuti.index' : 'admin.pengajuan-lembur.index')];
         }
         $kartu[] = ['label' => 'Kontrak ≤ 60 Hari', 'nilai' => $kontrakHabis->count(), 'meta' => 'perlu perpanjangan/keputusan', 'ikon' => 'bi-hourglass-split', 'warna' => 'danger',
             'url' => $user->can(Izin::PEGAWAI_VIEW) ? route('admin.pegawai.index', array_filter(['status_rekrutmen' => 'Aktif', 'kontrak' => 60, 'unit_kerja' => $unit])) : null];
@@ -138,7 +138,7 @@ class DashboardData
         }
         if (RekrutmenAccess::canLihatSemua($user)) {
             $kartu[] = ['label' => 'Lamaran Diproses', 'nilai' => Lamaran::where('status', Lamaran::STATUS_PROSES)->count(),
-                'meta' => Lowongan::where('status', Lowongan::STATUS_DIPUBLIKASIKAN)->count() . ' lowongan dibuka', 'ikon' => 'bi-person-plus', 'warna' => 'success', 'url' => route('admin.lamaran.index')];
+                'meta' => Lowongan::where('status', Lowongan::STATUS_DIPUBLIKASIKAN)->count() . ' lowongan dibuka', 'ikon' => 'bi-person-plus', 'warna' => 'success', 'url' => route('admin.lamaran.index', ['status' => 'proses'])];
         }
 
         return array_slice($kartu, 0, 4);
@@ -162,7 +162,7 @@ class DashboardData
         if ($user->bisaMenginterview()) {
             $tugas[] = ['label' => 'Isi hasil interview', 'jumlah' => InterviewJadwal::where('interviewer_id', $user->id)->where('status', InterviewJadwal::STATUS_TERJADWAL)
                 ->whereDate('tanggal', '<=', now())->count(), 'url' => route('interview.saya'), 'ikon' => 'bi-chat-square-text'];
-            $tugas[] = ['label' => 'Konfirmasi onboarding', 'jumlah' => self::onboardingMenunggu($user), 'url' => route('admin.lamaran.index'), 'ikon' => 'bi-clipboard-check'];
+            $tugas[] = ['label' => 'Konfirmasi onboarding', 'jumlah' => self::onboardingMenunggu($user), 'url' => route('admin.lamaran.index', ['status' => 'proses']), 'ikon' => 'bi-clipboard-check'];
         }
         if (EvaluasiKontrakAlur::bolehMembuka($user)) {
             $tugas[] = ['label' => $user->isKepalaSdm() || $user->isGm() ? 'Nilai / putuskan evaluasi kontrak' : 'Beri nilai evaluasi kontrak (H-30)', 'jumlah' => EvaluasiKontrakAlur::jumlahTugas($user),

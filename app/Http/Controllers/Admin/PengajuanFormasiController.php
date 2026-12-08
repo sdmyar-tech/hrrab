@@ -53,7 +53,7 @@ class PengajuanFormasiController extends Controller
         /** @var User $user */
         $user = Auth::user();
 
-        $rows = $this->filteredQuery($request, $user)->orderBy('id')->get()->map(fn (PengajuanFormasi $f) => [
+        $rows = $this->filteredQuery(FilterDaftar::semuaStatus($request), $user)->orderBy('id')->get()->map(fn (PengajuanFormasi $f) => [
             optional($f->created_at)->format('d-m-Y H:i'),
             $f->diajukanOleh?->name,
             $f->unit_kerja,
@@ -86,12 +86,22 @@ class PengajuanFormasiController extends Controller
         ], $rows, 'Pengajuan Formasi');
     }
 
+    /** @return list<int> formasi yang menunggu persetujuan pengguna */
+    private function idTugas(): array
+    {
+        /** @var User $user */
+        $user = Auth::user();
+
+        return $this->dasar($user)->where('status', PengajuanFormasi::STATUS_PENDING)->get()
+            ->filter(fn (PengajuanFormasi $f) => RekrutmenAccess::canReviewFormasi($user, $f))->modelKeys();
+    }
+
     /** Definisi filter halaman ini (dipakai daftar & ekspor). */
     private function filter(Request $request): FilterDaftar
     {
         return FilterDaftar::untuk($request)
             ->cari(['jabatan', 'unit_kerja'], 'Cari formasi, contoh: Guru SMK', 'Cari pengajuan formasi menurut jabatan atau bagian')
-            ->pilihan('status', 'Status', ['pending' => 'Menunggu', 'approved' => 'Disetujui', 'rejected' => 'Ditolak', 'dibatalkan' => 'Dibatalkan'])
+            ->statusTugas(['pending' => 'Menunggu', 'approved' => 'Disetujui', 'rejected' => 'Ditolak', 'dibatalkan' => 'Dibatalkan'], $this->idTugas())
             ->pilihan('jenis', 'Jenis', PengajuanFormasi::JENIS_LABEL, null, 'jenis_kebutuhan')
             ->bagian('pengajuan_formasis.unit_kerja')
             ->rentangTanggal('pengajuan_formasis.created_at', 'Diajukan');

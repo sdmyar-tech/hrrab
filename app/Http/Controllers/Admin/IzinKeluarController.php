@@ -36,7 +36,7 @@ class IzinKeluarController extends Controller
         $izinKeluars = $filter->paginasi($query);
         $bidangTabs = PengajuanWorkflow::gmTabCounts(PengajuanIzinKeluar::class, Auth::user());
         // Kartu angka: saringan yang sama tanpa status (baca-saja).
-        $hitungStatus = HitungStatus::dari($this->filteredQuery($request->duplicate($request->except('status'))));
+        $hitungStatus = HitungStatus::dari($this->filteredQuery(FilterDaftar::semuaStatus($request, paksa: true)));
 
         return view('admin.izin-keluar.index', compact('izinKeluars', 'bidangTabs', 'hitungStatus', 'filter') + $urut);
     }
@@ -54,7 +54,7 @@ class IzinKeluarController extends Controller
 
     public function export(Request $request): BinaryFileResponse
     {
-        $rows = $this->filteredQuery($request)->reorder('id')->get()->map(fn (PengajuanIzinKeluar $i) => [
+        $rows = $this->filteredQuery(FilterDaftar::semuaStatus($request))->reorder('id')->get()->map(fn (PengajuanIzinKeluar $i) => [
             $i->dataPegawai?->nama_lengkap,
             $i->dataPegawai?->nip,
             $i->unit_kerja,
@@ -79,12 +79,18 @@ class IzinKeluarController extends Controller
         ], $rows, 'Izin');
     }
 
+    /** @return list<int> pengajuan di daftar ini yang menunggu persetujuan pengguna */
+    private function idTugas(Request $request): array
+    {
+        return PengajuanWorkflow::idMenunggu($this->dasar($request), Auth::user());
+    }
+
     /** Definisi filter halaman ini (dipakai daftar & ekspor). */
     private function filter(Request $request): FilterDaftar
     {
         return FilterDaftar::untuk($request)
             ->cari(['kode_tiket', 'dataPegawai.nama_lengkap', 'dataPegawai.nip'], 'Cari pegawai atau tiket, contoh: Siti', 'Cari izin menurut nama, NIP, atau kode tiket')
-            ->pilihan('status', 'Status', ['pending' => 'Menunggu', 'approved' => 'Disetujui', 'rejected' => 'Ditolak'])
+            ->statusTugas(['pending' => 'Menunggu', 'approved' => 'Disetujui', 'rejected' => 'Ditolak'], $this->idTugas($request))
             ->pilihan('jenis', 'Jenis', PengajuanIzinKeluar::JENIS)
             ->bagian('unit_kerja')
             ->rentangTanggal('tanggal', 'Tanggal')

@@ -112,7 +112,8 @@ class EvaluasiKontrakController extends Controller
             'selesai' => $semua->where('status', EvaluasiKontrak::STATUS_SELESAI),
             'semua' => $semua,
         ];
-        $tab = array_key_exists($request->query('tab'), self::TAB) ? $request->query('tab') : ($kelompok['tugas']->isNotEmpty() ? 'tugas' : 'menunggu');
+        // Ada yang menunggu tindakan Anda → bawaannya hanya itu; bila tidak ada → semua.
+        $tab = array_key_exists($request->query('tab'), self::TAB) ? $request->query('tab') : ($kelompok['tugas']->isNotEmpty() ? 'tugas' : 'semua');
         // Daftar ini disaring di koleksi (hak lihat dihitung di PHP), jadi FilterDaftar dipakai untuk membaca nilai filter yang sama.
         $filter = $this->filter($request);
         $kata = mb_strtolower($filter->kata());
@@ -123,8 +124,10 @@ class EvaluasiKontrakController extends Controller
             ->filter(fn ($e) => ! $bagian || $e->unit_kerja === $bagian)
             // Rentang tanggal habis kontrak.
             ->filter(fn ($e) => FilterTanggal::cocok($e->tanggal_habis_kontrak, $request))
-            // Yang berjalan: paling dekat habis dulu; yang selesai: terbaru dulu.
-            ->sortBy(fn ($e) => $tab === 'selesai' ? -$e->diputuskan_pada?->timestamp : $e->tanggal_habis_kontrak->timestamp)
+            // Yang berjalan (di atas): paling dekat habis dulu; yang selesai: terbaru dulu.
+            ->sortBy(fn ($e) => $e->status === EvaluasiKontrak::STATUS_SELESAI
+                ? [1, -($e->diputuskan_pada?->timestamp ?? 0)]
+                : [0, $e->tanggal_habis_kontrak->timestamp])
             ->values();
 
         return [$daftar, $tab, $kelompok];
