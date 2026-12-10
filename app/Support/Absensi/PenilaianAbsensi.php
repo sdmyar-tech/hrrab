@@ -37,7 +37,7 @@ class PenilaianAbsensi
         'libur' => ['Libur', 'text-bg-light border'],
         'izin' => ['Izin', 'text-bg-info'],
         'izin_kuliah' => ['Izin Kuliah', 'text-bg-info'],
-        'sakit' => ['Sakit Tanpa Surat', 'text-bg-info'],
+        'sakit' => ['Sakit', 'text-bg-info'],
         'sakit_surat' => ['Sakit Bersurat', 'text-bg-info'],
         'dinas_luar' => ['Dinas Luar', 'text-bg-info'],
         'belum_scan' => ['Belum scan', 'text-bg-light border'],

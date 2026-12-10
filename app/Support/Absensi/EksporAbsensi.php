@@ -8,16 +8,14 @@ use App\Models\DataPegawai;
 class EksporAbsensi
 {
     public const HEADER_REKAP = [
-        'Nama', 'NIP', 'Finger ID', 'Bagian', 'Jadwal', 'Hari Kerja', 'Hadir', 'On Time', 'Telat Izin',
-        'Telat (kali)', 'Telat (menit)', 'Izin (Tidak Masuk)', 'Izin Kuliah', 'Alpa', 'Sakit Tanpa Surat', 'Sakit Bersurat', 'Cuti', 'Dinas Luar',
-        'Tidak Scan Pulang', 'Pulang Cepat',
-        'Lembur Terverifikasi (jam)', 'Lembur Surat (jam)', 'Lembur Belum Terverifikasi (hari)', 'Hari Dikoreksi',
-        'Keterangan (Tanggal & Keterangan)',
+        'Nama', 'NIP', 'Finger ID', 'Bagian', 'Jadwal', 'Hari Kerja', 'Hadir',
+        'Telat (kali)', 'Telat (menit)', 'Izin (Tidak Masuk)', 'Izin Kuliah', 'Alpa', 'Sakit', 'Sakit Bersurat', 'Cuti', 'Dinas Luar',
+        'Tidak Scan Pulang', 'Pulang Cepat', 'Keterangan (Tanggal & Keterangan)',
     ];
 
     public const HEADER_DETAIL = [
         'Tanggal', 'Hari', 'Nama', 'Finger ID', 'Bagian', 'Jadwal', 'Masuk', 'Keluar', 'Status', 'Telat (menit)', 'Pulang Cepat (menit)',
-        'Tidak Scan Pulang', 'Lembur (jam)', 'Status Lembur', 'Dikoreksi', 'Alasan Koreksi', 'Catatan',
+        'Tidak Scan Pulang', 'Dikoreksi', 'Keterangan', 'Catatan',
     ];
 
     /** Satu baris rekap untuk satu pegawai, dari hasil PenilaianAbsensi::rentang miliknya. */
@@ -27,11 +25,9 @@ class EksporAbsensi
 
         return [
             $p->nama_lengkap, $p->nip, $p->finger_id, $p->kepegawaian?->unit_kerja, $p->jadwalKerja?->ringkas() ?? 'Belum diatur',
-            $r['hari_kerja'], $r['hadir_total'], $r['on_time'], $r['telat_izin'],
+            $r['hari_kerja'], $r['hadir_total'],
             $r['telat'], $r['telat_menit'], $r['izin'], $r['izin_kuliah'], $r['alpa'], $r['sakit'], $r['sakit_surat'], $r['cuti'], $r['dinas_luar'],
-            $r['tanpa_scan_pulang'], $r['pulang_cepat'],
-            self::jam($r['lembur_menit']), self::jam($r['lembur_surat_menit']), $r['lembur_belum'], $r['dikoreksi'],
-            self::keterangan($hari),
+            $r['tanpa_scan_pulang'], $r['pulang_cepat'], self::keterangan($hari),
         ];
     }
 
@@ -48,9 +44,9 @@ class EksporAbsensi
                 continue;
             }
             // Alasan koreksi SDM didahulukan; selain itu alasan dari cuti / izin yang disetujui.
-            $alasan = $h['absensi']?->alasan_koreksi
-                ?: ($h['cuti'] ? trim($h['cuti']->jenisLabel() . ' - ' . $h['cuti']->alasan, ' -') : implode(' ', $h['catatan']));
-            $baris[] = $h['tanggal']->format('d-m-Y') . ': ' . $h['label'] . ($alasan ? ' - ' . $alasan : '');
+            $label = $h['cuti'] ? $h['cuti']->jenisLabel() : $h['label']; // "Cuti Tahunan", bukan sekadar "Cuti"
+            $alasan = $h['absensi']?->alasan_koreksi ?: ($h['cuti'] ? $h['cuti']->keterangan : implode(' ', $h['catatan']));
+            $baris[] = $h['tanggal']->format('d-m-Y') . ': ' . $label . ($alasan ? ' - ' . $alasan : '');
         }
 
         return implode('; ', $baris);
@@ -63,7 +59,7 @@ class EksporAbsensi
             $h['tanggal']->format('d-m-Y'), $h['tanggal']->translatedFormat('l'), $p->nama_lengkap, $p->finger_id, $p->kepegawaian?->unit_kerja,
             $h['jadwal'] ? $h['jadwal']['masuk'] . '-' . $h['jadwal']['pulang'] : '-', $h['masuk'], $h['keluar'],
             $h['label'], $h['telat_menit'] ?: null, $h['pulang_cepat_menit'] ?: null, $h['tanpa_scan_pulang'] ? 'Ya' : null,
-            $h['lembur_menit'] ? self::jam($h['lembur_menit']) : null, $h['lembur_status'], $h['dikoreksi'] ? 'Ya' : null,
+            $h['dikoreksi'] ? 'Ya' : null,
             $h['absensi']?->alasan_koreksi, implode(' ', $h['catatan']),
         ];
     }
@@ -75,10 +71,5 @@ class EksporAbsensi
             ['name' => 'Ringkasan', 'headers' => self::HEADER_REKAP, 'rows' => [self::rekap($p, $hari)]],
             ['name' => 'Detail Harian', 'headers' => self::HEADER_DETAIL, 'rows' => array_map(fn (array $h) => self::detail($p, $h), array_values($hari))],
         ];
-    }
-
-    private static function jam(int $menit): float|int
-    {
-        return $menit ? round($menit / 60, 2) : 0;
     }
 }

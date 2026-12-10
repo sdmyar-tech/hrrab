@@ -239,7 +239,7 @@ class AbsensiController extends Controller
     }
 
     /**
-     * Koreksi satu hari oleh SDM/Admin: ubah jam, status (izin/sakit/dinas luar/alpa/hadir), atau lembur manual.
+     * "Tetapkan Absen" satu hari oleh SDM/Admin: ubah jam, atau status yang diisi manual (Absensi::STATUS_DIISI).
      * Jam asli mesin tetap tersimpan di scan_masuk/scan_keluar; alasan wajib.
      */
     public function koreksi(Request $request, DataPegawai $pegawai): RedirectResponse
@@ -251,11 +251,9 @@ class AbsensiController extends Controller
             'jam_masuk' => ['nullable', 'date_format:H:i'],
             'jam_keluar' => ['nullable', 'date_format:H:i'],
             'status_manual' => ['nullable', Rule::in(array_keys(Absensi::STATUS_MANUAL))],
-            'lembur_manual' => ['nullable', 'regex:/^\d{1,2}:\d{2}$/'],
             'alasan' => ['required_unless:aksi,reset', 'nullable', 'string', 'max:500'],
         ], [
-            'alasan.required_unless' => 'Alasan koreksi wajib diisi.',
-            'lembur_manual.regex' => 'Format jam lembur JJ:MM, mis. 02:30.',
+            'alasan.required_unless' => 'Keterangan wajib diisi.',
             'tanggal.before_or_equal' => 'Absensi tanggal mendatang belum bisa dikoreksi.',
         ]);
 
@@ -288,24 +286,17 @@ class AbsensiController extends Controller
             throw ValidationException::withMessages(['jam_keluar' => 'Jam keluar harus setelah jam masuk.']);
         }
 
-        $lembur = null;
-        if (! empty($v['lembur_manual'])) {
-            [$j, $m] = array_map('intval', explode(':', $v['lembur_manual']));
-            $lembur = $j * 60 + $m;
-        }
-
         $absen->fill([
             'jam_masuk' => $v['jam_masuk'] ?? null,
             'jam_keluar' => $v['jam_keluar'] ?? null,
             'status_manual' => $status,
-            'lembur_manual_menit' => $lembur,
             'dikoreksi' => true,
             'alasan_koreksi' => $v['alasan'],
             'dikoreksi_oleh' => Auth::id(),
             'dikoreksi_pada' => now(),
         ])->save();
 
-        return back()->with('success', 'Absensi ' . $pegawai->nama_lengkap . ' tanggal ' . Carbon::parse($tanggal)->translatedFormat('d M Y') . ' dikoreksi.');
+        return back()->with('success', 'Absensi ' . $pegawai->nama_lengkap . ' tanggal ' . Carbon::parse($tanggal)->translatedFormat('d M Y') . ' disimpan.');
     }
 
     private function pegawaiTerfilter(Request $request, User $user)

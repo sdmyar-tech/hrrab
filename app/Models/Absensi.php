@@ -20,8 +20,6 @@ class Absensi extends Model
 
     public const MANUAL_SAKIT_SURAT = 'sakit_surat';
 
-    public const MANUAL_CUTI = 'cuti';
-
     public const MANUAL_DINAS_LUAR = 'dinas_luar';
 
     public const MANUAL_ALPA = 'alpa';
@@ -31,10 +29,17 @@ class Absensi extends Model
         self::MANUAL_IZIN => 'Izin',
         self::MANUAL_IZIN_KULIAH => 'Izin Kuliah',
         self::MANUAL_ALPA => 'Alpa',
-        self::MANUAL_SAKIT => 'Sakit Tanpa Surat',
+        self::MANUAL_SAKIT => 'Sakit',
         self::MANUAL_SAKIT_SURAT => 'Sakit Bersurat',
-        self::MANUAL_CUTI => 'Cuti',
         self::MANUAL_DINAS_LUAR => 'Dinas Luar',
+    ];
+
+    /** Yang diisi manual lewat "Tetapkan Absen". Izin (tidak masuk), Cuti, dan Alpa terisi otomatis. */
+    public const STATUS_DIISI = [
+        self::MANUAL_IZIN_KULIAH,
+        self::MANUAL_SAKIT,
+        self::MANUAL_SAKIT_SURAT,
+        self::MANUAL_DINAS_LUAR,
     ];
 
     protected $fillable = [

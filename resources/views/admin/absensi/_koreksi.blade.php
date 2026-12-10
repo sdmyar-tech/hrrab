@@ -1,81 +1,77 @@
 {{--
-    Modal koreksi absensi (satu untuk seluruh halaman). Dibuka oleh tombol ber-atribut data-koreksi='{...}'
-    (lihat _tombol-koreksi). Alur: 1) pilih apa yang terjadi → 2) isi seperlunya → 3) alasan (klik cepat / ketik).
+    Modal "Tetapkan Absen" (satu untuk seluruh halaman). Dibuka oleh tombol ber-atribut data-koreksi='{...}'
+    (lihat _tombol-koreksi). Alur: 1) pilih satu → 2) tulis keterangan.
+    Yang bisa dipilih hanya yang memang diisi manual; Hadir, Telat, Izin, Cuti, Alpa, dst. terisi otomatis.
     Form di badan modal; tombol Simpan di kaki memakai form="formKoreksi" (pola x-modal Batch 4).
 --}}
-@php $ikAbs = \App\Support\Absensi\TampilanAbsensi::IKON; @endphp
-<x-modal id="modalKoreksi" title="Koreksi Absensi" :icon="$ikAbs['koreksi']" size="lg" scrollable>
+@php
+    $ikAbs = \App\Support\Absensi\TampilanAbsensi::IKON;
+    // status_manual => [judul, penjelasan, ikon]. Kosong = isi jam (status dihitung otomatis dari jam).
+    $opsiTetapkan = ['' => ['Jam masuk / pulang', 'Lupa finger atau jam di mesin keliru', 'bi-clock']];
+    $penjelasan = [
+        \App\Models\Absensi::MANUAL_IZIN_KULIAH => ['Tidak masuk karena kuliah', 'bi-mortarboard'],
+        \App\Models\Absensi::MANUAL_SAKIT => ['Tanpa surat dokter', 'bi-thermometer-half'],
+        \App\Models\Absensi::MANUAL_SAKIT_SURAT => ['Ada surat dokter', 'bi-file-earmark-medical'],
+        \App\Models\Absensi::MANUAL_DINAS_LUAR => ['Tugas di luar kantor', 'bi-briefcase'],
+    ];
+    foreach (\App\Models\Absensi::STATUS_DIISI as $kunci) {
+        $opsiTetapkan[$kunci] = [\App\Models\Absensi::STATUS_MANUAL[$kunci], ...$penjelasan[$kunci]];
+    }
+@endphp
+<x-modal id="modalKoreksi" title="Tetapkan Absen" :icon="$ikAbs['koreksi']" size="lg" scrollable>
     <form method="POST" id="formKoreksi" novalidate>
         @csrf
         <input type="hidden" name="tanggal">
         <input type="hidden" name="aksi" value="simpan">
-        <input type="hidden" name="status_manual">
 
         <dl class="hr-konteks mb-4">
             <dt>Tanggal</dt><dd data-k="judul"></dd>
+            <dt>Jam kerja</dt><dd data-k="jadwal"></dd>
             <dt><i class="bi {{ $ikAbs['mesin'] }} me-1" aria-hidden="true"></i>Jam di mesin</dt><dd><span class="abs-jam" data-k="scan"></span></dd>
-            <dt>Surat lembur</dt><dd data-k="surat"></dd>
+            <dt>Status sekarang</dt><dd data-k="status"></dd>
         </dl>
 
-        <fieldset class="mb-4">
+        <fieldset class="mb-3">
             <legend class="abs-langkah-form">1. Tetapkan Absen</legend>
-            <div class="hr-opsi-grup abs-opsi-3">
-                <label class="hr-opsi" for="km-jam">
-                    <input class="form-check-input" type="radio" name="mode" value="jam" id="km-jam">
-                    <span><strong><i class="bi bi-clock" aria-hidden="true"></i>Jam masuk/pulang</strong><small>Lupa finger, jam keliru, telat, pulang cepat</small></span>
-                </label>
-                <label class="hr-opsi" for="km-tidak">
-                    <input class="form-check-input" type="radio" name="mode" value="tidak_masuk" id="km-tidak">
-                    <span><strong><i class="bi bi-door-closed" aria-hidden="true"></i>Tidak masuk</strong><small>Izin, sakit, cuti, dinas luar, alpa</small></span>
-                </label>
-                <label class="hr-opsi" for="km-lembur">
-                    <input class="form-check-input" type="radio" name="mode" value="lembur" id="km-lembur">
-                    <span><strong><i class="bi {{ $ikAbs['lembur'] }}" aria-hidden="true"></i>Lembur</strong><small>Lupa finger saat lembur</small></span>
-                </label>
+            <div class="hr-opsi-grup abs-opsi-tetapkan">
+                @foreach ($opsiTetapkan as $nilai => [$judulOpsi, $teks, $ikon])
+                    <label class="hr-opsi {{ $nilai === '' ? 'abs-opsi-lebar' : '' }}" for="km-{{ $nilai ?: 'jam' }}">
+                        <input class="form-check-input" type="radio" name="status_manual" value="{{ $nilai }}" id="km-{{ $nilai ?: 'jam' }}">
+                        <span><strong><i class="bi {{ $ikon }}" aria-hidden="true"></i>{{ $judulOpsi }}</strong><small>{{ $teks }}</small></span>
+                    </label>
+                @endforeach
             </div>
         </fieldset>
 
-        <p class="abs-langkah-form">2. Isi datanya</p>
-        <div class="mb-4" data-mode="jam">
-            <div class="row g-3">
-                <div class="col-6"><x-input type="time" name="jam_masuk" id="k-masuk" label="Jam masuk" field-class="mb-0" /></div>
-                <div class="col-6"><x-input type="time" name="jam_keluar" id="k-keluar" label="Jam pulang" field-class="mb-0" /></div>
-            </div>
-            <p class="form-text mb-0 mt-2">Isi sesuai jam sebenarnya. Telat, pulang cepat, dan tidak scan pulang dihitung otomatis dari jam ini.</p>
+        <div class="row g-3 mb-3" data-k="isian-jam">
+            <div class="col-6"><x-input type="time" name="jam_masuk" id="k-masuk" label="Jam masuk" field-class="mb-0" /></div>
+            <div class="col-6"><x-input type="time" name="jam_keluar" id="k-keluar" label="Jam pulang" field-class="mb-0" /></div>
         </div>
 
-        <div class="mb-4" data-mode="tidak_masuk">
-            <div class="abs-chip-baris" role="group" aria-label="Keterangan tidak masuk">
-                @foreach (\App\Models\Absensi::STATUS_MANUAL as $kunci => $label)
-                    @continue($kunci === \App\Models\Absensi::MANUAL_HADIR)
-                    <button type="button" class="hr-chip" data-status="{{ $kunci }}" aria-pressed="false">{{ $label }}</button>
+        <details class="abs-otomatis mb-4">
+            <summary><i class="bi bi-info-circle" aria-hidden="true"></i>Status lain terisi otomatis, tidak perlu dipilih</summary>
+            <dl>
+                <dt>Hadir, Telat, Pulang Cepat, Tidak Scan Pulang</dt><dd>dihitung dari jam finger atau jam yang diisi di atas</dd>
+                <dt>Izin (Tidak Masuk)</dt><dd>dari menu Izin yang sudah disetujui</dd>
+                <dt>Cuti</dt><dd>dari pengajuan cuti yang sudah disetujui</dd>
+                <dt>Alpa</dt><dd>hari kerja tanpa scan dan tanpa keterangan</dd>
+            </dl>
+        </details>
+
+        <label class="form-label abs-langkah-form required d-block" for="k-alasan">2. Keterangan</label>
+        @foreach (\App\Support\Absensi\TampilanAbsensi::ALASAN_CEPAT as $nilai => $daftar)
+            <div class="abs-chip-baris mb-2" role="group" aria-label="Keterangan cepat" data-untuk="{{ $nilai }}">
+                @foreach ($daftar as $a)
+                    <button type="button" class="hr-chip" data-alasan="{{ $a }}" aria-pressed="false">{{ $a }}</button>
                 @endforeach
             </div>
-            <p class="form-text mb-0 mt-2">Cuti yang sudah disetujui otomatis tercatat. Cuti yang ditetapkan di sini tidak memotong saldo cuti.</p>
-        </div>
-
-        <div class="mb-4" data-mode="lembur">
-            <label class="form-label" for="k-lembur">Lama lembur (jam:menit)</label>
-            <div class="abs-chip-baris">
-                <input type="text" name="lembur_manual" id="k-lembur" class="form-control abs-isian-pendek" placeholder="Contoh: 02:00" pattern="\d{1,2}:\d{2}" inputmode="numeric">
-                @foreach (['01:00', '02:00', '03:00'] as $j)
-                    <button type="button" class="hr-chip" data-lembur="{{ $j }}">{{ (int) $j }} jam</button>
-                @endforeach
-            </div>
-            <p class="form-text mb-0 mt-2" data-k="info-lembur">Hanya berlaku bila pegawai punya surat lembur yang disetujui.</p>
-        </div>
-
-        <label class="form-label abs-langkah-form required d-block" for="k-alasan">3. Alasan</label>
-        <div class="abs-chip-baris mb-2" role="group" aria-label="Alasan cepat">
-            @foreach (\App\Support\Absensi\TampilanAbsensi::ALASAN_CEPAT as $a)
-                <button type="button" class="hr-chip" data-alasan="{{ $a }}" aria-pressed="false">{{ $a }}</button>
-            @endforeach
-        </div>
-        <x-textarea name="alasan" id="k-alasan" rows="2" maxlength="500" placeholder="Tulis alasan lain, contoh: lupa scan pulang" required />
+        @endforeach
+        <x-textarea name="alasan" id="k-alasan" rows="2" maxlength="500" placeholder="Contoh: lupa scan pulang" required />
+        <p class="form-text mb-0">Keterangan ini ikut tampil di file ekspor.</p>
     </form>
 
     <x-slot:footer>
-        <x-button variant="ghost" icon="bi-arrow-counterclockwise" class="me-auto" data-k="reset">Batalkan koreksi</x-button>
+        <x-button variant="ghost" icon="bi-arrow-counterclockwise" class="me-auto" data-k="reset">Kembalikan ke otomatis</x-button>
         <x-button variant="secondary" data-bs-dismiss="modal">Batal</x-button>
         <x-button type="submit" form="formKoreksi" icon="bi-check-lg">Simpan</x-button>
     </x-slot:footer>
@@ -89,22 +85,19 @@
         const k = (n) => modal.querySelector('[data-k="' + n + '"]');
         const judul = document.getElementById('modalKoreksi-judul');
         const alasan = form.alasan;
+        const radio = form.querySelectorAll('[name="status_manual"]');
         // Chip pilihan: tanda aktif + aria-pressed (dibaca pembaca layar sebagai tombol yang ditekan).
         const tandai = (daftar, pilih) => daftar.forEach((b) => { b.classList.toggle('is-active', b === pilih); b.setAttribute('aria-pressed', b === pilih ? 'true' : 'false'); });
 
-        function pilihMode(mode) {
-            form.querySelectorAll('[name="mode"]').forEach((r) => { r.checked = r.value === mode; });
-            form.querySelectorAll('[data-mode]').forEach((el) => { el.hidden = el.dataset.mode !== mode; });
-        }
-        function pilihStatus(status) {
-            form.status_manual.value = status || '';
-            const chip = form.querySelectorAll('[data-status]');
-            tandai(chip, Array.from(chip).find((b) => b.dataset.status === status) || null);
+        // Isian jam hanya untuk pilihan "Jam masuk / pulang"; chip keterangan mengikuti pilihan.
+        function pilih(status) {
+            radio.forEach((r) => { r.checked = r.value === status; });
+            k('isian-jam').hidden = status !== '';
+            form.querySelectorAll('[data-untuk]').forEach((el) => { el.hidden = el.dataset.untuk !== status; });
+            tandai(form.querySelectorAll('[data-alasan]'), null);
         }
 
-        form.querySelectorAll('[name="mode"]').forEach((r) => r.addEventListener('change', () => pilihMode(r.value)));
-        form.querySelectorAll('[data-status]').forEach((b) => b.addEventListener('click', () => pilihStatus(b.dataset.status)));
-        form.querySelectorAll('[data-lembur]').forEach((b) => b.addEventListener('click', () => { form.lembur_manual.value = b.dataset.lembur; }));
+        radio.forEach((r) => r.addEventListener('change', () => pilih(r.value)));
         form.querySelectorAll('[data-alasan]').forEach((b) => b.addEventListener('click', function () {
             alasan.value = b.dataset.alasan;
             alasan.dispatchEvent(new Event('input', { bubbles: true })); // perbarui penghitung karakter
@@ -119,18 +112,14 @@
                 form.aksi.value = 'simpan';
                 judul.textContent = d.nama;
                 k('judul').textContent = d.label;
+                k('jadwal').textContent = d.jadwal || 'Bukan hari kerja / belum diatur';
                 k('scan').innerHTML = (d.scan_masuk || '<span class="abs-jam is-kosong">–</span>') + ' → ' + (d.scan_keluar || '<span class="abs-jam is-kosong">–</span>');
-                k('surat').textContent = d.surat || 'Tidak ada';
-                k('info-lembur').textContent = d.surat ? d.surat + '. Isi lama lembur sebenarnya.' : 'Pegawai ini tidak punya surat lembur disetujui pada tanggal ini — lembur manual tetap dicatat.';
+                k('status').textContent = d.status_kini + (d.dikoreksi ? ' (ditetapkan manual)' : ' (otomatis)');
                 form.jam_masuk.value = d.masuk || '';
                 form.jam_keluar.value = d.keluar || '';
-                form.lembur_manual.value = d.lembur || '';
                 alasan.value = d.alasan || '';
                 alasan.dispatchEvent(new Event('input', { bubbles: true }));
-                tandai(form.querySelectorAll('[data-alasan]'), null);
-                pilihStatus(d.status && d.status !== 'hadir' ? d.status : '');
-                // Mode awal menebak kebutuhan: status manual → "Tidak masuk"; lembur belum terverifikasi → "Lembur"; selain itu "Jam".
-                pilihMode(d.status && d.status !== 'hadir' ? 'tidak_masuk' : (d.perlu_lembur ? 'lembur' : 'jam'));
+                pilih(Array.from(radio).some((r) => r.value === d.status) ? d.status : '');
                 k('reset').hidden = !d.dikoreksi;
                 bootstrap.Modal.getOrCreateInstance(modal).show();
             });
@@ -144,24 +133,17 @@
         };
         form.addEventListener('submit', function (e) {
             if (form.aksi.value === 'reset') return;
-            const mode = form.querySelector('[name="mode"]:checked')?.value;
-            if (mode === 'jam') {
-                pilihStatus('');
+            if (form.querySelector('[name="status_manual"]:checked')?.value === '') {
                 if (!form.jam_masuk.value && !form.jam_keluar.value) return tahan(e, 'Isi jam masuk atau pulang', '', form.jam_masuk);
                 if (form.jam_masuk.value && form.jam_keluar.value && form.jam_keluar.value <= form.jam_masuk.value) return tahan(e, 'Jam pulang harus setelah jam masuk', '', form.jam_keluar);
-            } else if (mode === 'tidak_masuk' && !form.status_manual.value) {
-                return tahan(e, 'Pilih keterangan', 'Klik salah satu pilihan tidak masuk.');
-            } else if (mode === 'lembur' && !/^\d{1,2}:\d{2}$/.test(form.lembur_manual.value)) {
-                return tahan(e, 'Isi lama lembur', 'Format jam:menit, mis. 02:00.', form.lembur_manual);
             }
-            if (!alasan.value.trim()) return tahan(e, 'Isi alasan koreksi', 'Klik salah satu alasan cepat, atau tulis sendiri.', alasan);
+            if (!alasan.value.trim()) return tahan(e, 'Isi keterangan', 'Klik salah satu pilihan cepat, atau tulis sendiri.', alasan);
         }, true);
 
-        // "Batalkan koreksi" = kembali ke data mesin (tanpa wajib alasan).
         k('reset').addEventListener('click', function () {
             Swal.fire({
-                icon: 'question', title: 'Batalkan koreksi?', text: 'Absensi hari ini kembali memakai jam dari mesin.',
-                showCancelButton: true, confirmButtonColor: '#880f12', confirmButtonText: 'Ya, batalkan koreksi', cancelButtonText: 'Tidak', reverseButtons: true,
+                icon: 'question', title: 'Kembalikan ke otomatis?', text: 'Hari ini kembali mengikuti mesin finger dan pengajuan yang sudah disetujui.',
+                showCancelButton: true, confirmButtonColor: '#880f12', confirmButtonText: 'Ya, kembalikan', cancelButtonText: 'Tidak', reverseButtons: true,
             }).then(function (r) {
                 if (!r.isConfirmed) return;
                 form.aksi.value = 'reset';
@@ -171,6 +153,6 @@
         });
         modal.addEventListener('hidden.bs.modal', () => { alasan.required = true; });
         // Fokus selalu di dalam modal saat terbuka (Esc & Tab langsung berfungsi walau pop-up lain baru ditutup).
-        modal.addEventListener('shown.bs.modal', () => (form.querySelector('[name="mode"]:checked') || form.alasan).focus({ preventScroll: true }));
+        modal.addEventListener('shown.bs.modal', () => (form.querySelector('[name="status_manual"]:checked') || form.alasan).focus({ preventScroll: true }));
     });
 </script>

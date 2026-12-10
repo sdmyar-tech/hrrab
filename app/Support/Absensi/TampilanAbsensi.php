@@ -21,14 +21,13 @@ class TampilanAbsensi
         'lembur' => 'bi-clock-history',
     ];
 
-    /** Alasan koreksi yang paling sering, untuk diklik cepat. */
+    /** Keterangan yang paling sering untuk diklik cepat, per pilihan "Tetapkan Absen" (kosong = jam masuk/pulang). */
     public const ALASAN_CEPAT = [
-        'Lupa finger masuk',
-        'Lupa finger pulang',
-        'Mesin absen bermasalah',
-        'Tugas di luar kantor',
-        'Sakit (ada surat dokter)',
-        'Izin keperluan keluarga',
+        '' => ['Lupa finger masuk', 'Lupa finger pulang', 'Mesin absen bermasalah'],
+        'izin_kuliah' => ['Jadwal kuliah', 'Ujian kuliah', 'Bimbingan / sidang'],
+        'sakit' => ['Demam', 'Kurang sehat', 'Berobat'],
+        'sakit_surat' => ['Surat dokter sudah diterima', 'Rawat inap'],
+        'dinas_luar' => ['Tugas di luar kantor', 'Rapat di luar', 'Pelatihan / seminar'],
     ];
 
     /** Pilihan cepat jam kerja yang umum dipakai di yayasan. */
