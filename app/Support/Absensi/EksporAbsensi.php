@@ -3,7 +3,6 @@
 namespace App\Support\Absensi;
 
 use App\Models\DataPegawai;
-use App\Models\PengajuanCuti;
 
 /** Kolom ekspor absensi yang sama untuk Rekap, Harian, per Pegawai, dan Absensi Saya. */
 class EksporAbsensi
@@ -34,7 +33,7 @@ class EksporAbsensi
 
     /**
      * Satu poin per tanggal yang punya keterangan: tidak masuk (termasuk Alpa), telat berizin, atau dikoreksi.
-     * Contoh: "• 03-11-2026: Sakit Tanpa Surat - demam". Cuti hanya jenisnya (tahunan / khusus), tanpa alasan.
+     * Contoh: "• 03-11-2026: Sakit Tanpa Surat - demam". Cuti hanya jenisnya (Cuti Tahunan / Cuti Besar), tanpa alasan.
      * Telat & pulang cepat biasa cukup di kolom angkanya.
      */
     private static function keterangan(array $hari): string
@@ -46,7 +45,7 @@ class EksporAbsensi
                 continue;
             }
             if ($h['cuti']) {
-                $teks = $h['cuti']->jenis_cuti === PengajuanCuti::JENIS_BESAR ? 'Cuti Khusus' : 'Cuti Tahunan';
+                $teks = $h['cuti']->jenisLabel();
             } else {
                 // Alasan koreksi SDM didahulukan; selain itu catatan dari izin yang disetujui.
                 $alasan = $h['absensi']?->alasan_koreksi ?: implode(' ', $h['catatan']);
