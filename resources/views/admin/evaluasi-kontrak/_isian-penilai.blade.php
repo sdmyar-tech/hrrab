@@ -33,19 +33,25 @@
                 @checked(old('naik_gaji', $e->naik_gaji)) data-naik>
             <label class="form-check-label fw-semibold" for="naik-gaji">Direkomendasikan naik gaji</label>
         </div>
-        <div class="hr-field mb-0 mt-2" data-naik-isi>
-            <label class="form-label" for="naik-gaji-nominal">Nominal yang diusulkan <span class="hr-field-opsional">(opsional)</span></label>
-            <div class="input-group">
-                <span class="input-group-text">Rp</span>
-                <input type="text" inputmode="numeric" name="naik_gaji_nominal" id="naik-gaji-nominal"
-                    class="form-control @error('naik_gaji_nominal') is-invalid @enderror" data-rupiah placeholder="Per bulan, contoh: 300.000"
-                    value="{{ old('naik_gaji_nominal', $e->naik_gaji_nominal ? number_format($e->naik_gaji_nominal, 0, ',', '.') : '') }}">
+        <fieldset class="hr-field mb-0 mt-2" data-naik-isi>
+            <legend class="form-label">Kisaran kenaikan per bulan <span class="hr-field-opsional">(besar kenaikannya, bukan total gaji)</span></legend>
+            <div class="row g-2">
+                @foreach (['naik_gaji_min' => ['Dari', $e->naik_gaji_min ?? 0], 'naik_gaji_nominal' => ['Sampai', $e->naik_gaji_nominal]] as $isian => [$labelIsian, $tersimpan])
+                    <div class="col-sm-6">
+                        <div class="input-group">
+                            <label class="input-group-text" for="{{ $isian }}">{{ $labelIsian }} Rp</label>
+                            <input type="text" inputmode="numeric" name="{{ $isian }}" id="{{ $isian }}" data-rupiah
+                                class="form-control @error($isian) is-invalid @enderror" placeholder="{{ $isian === 'naik_gaji_min' ? '0' : 'Contoh: 500.000' }}"
+                                value="{{ old($isian, $tersimpan === null ? '' : number_format($tersimpan, 0, ',', '.')) }}">
+                        </div>
+                    </div>
+                @endforeach
             </div>
-            @error('naik_gaji_nominal')
-                <div class="invalid-feedback d-block"><i class="bi bi-exclamation-circle" aria-hidden="true"></i> {{ $message }}</div>
+            @if ($errors->hasAny(['naik_gaji_min', 'naik_gaji_nominal']))
+                <div class="invalid-feedback d-block"><i class="bi bi-exclamation-circle" aria-hidden="true"></i> {{ $errors->first('naik_gaji_min') ?: $errors->first('naik_gaji_nominal') }}</div>
             @else
                 <div class="form-text">Hanya usulan; tidak mengubah data penggajian.</div>
-            @enderror
-        </div>
+            @endif
+        </fieldset>
     </div>
 </div>

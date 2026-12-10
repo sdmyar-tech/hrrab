@@ -198,7 +198,13 @@ class EvaluasiKontrakController extends Controller
         $satuLangkah = EvaluasiKontrakAlur::satuLangkah($user, $e);
 
         $butir = EvaluasiKontrak::butir();
+        $this->angkaSaja($request, 'naik_gaji_min');
         $this->angkaSaja($request, 'naik_gaji_nominal');
+        // Kisaran kenaikan hanya diperiksa bila naik gaji direkomendasikan; batas bawah kosong = 0.
+        $usulNaik = $request->boolean('naik_gaji') && $request->input($satuLangkah ? 'keputusan' : 'rekomendasi') !== EvaluasiKontrak::TIDAK;
+        if ($usulNaik && ! $request->filled('naik_gaji_min')) {
+            $request->merge(['naik_gaji_min' => 0]);
+        }
         $data = $request->validate([
             'nilai' => ['required', 'array'],
             'nilai.*' => ['integer', Rule::in(array_keys(config('penilaian_kontrak.skala')))],
@@ -212,8 +218,12 @@ class EvaluasiKontrakController extends Controller
             'lama_bulan' => ['nullable', 'required_if:rekomendasi,' . EvaluasiKontrak::PERPANJANG, 'integer', Rule::in(EvaluasiKontrak::LAMA_BULAN)],
             // Naik gaji: hanya usulan (tidak terhubung ke penggajian).
             'naik_gaji' => ['nullable', 'boolean'],
-            'naik_gaji_nominal' => ['nullable', 'integer', 'min:1', 'max:100000000'],
+            'naik_gaji_min' => $usulNaik ? ['required', 'integer', 'min:0', 'max:100000000'] : ['nullable'],
+            'naik_gaji_nominal' => $usulNaik ? ['required', 'integer', 'min:1', 'gte:naik_gaji_min', 'max:100000000'] : ['nullable'],
         ], [
+            'naik_gaji_nominal.required' => 'Isi batas atas ("sampai") kenaikan gaji.',
+            'naik_gaji_nominal.gte' => 'Kisaran kenaikan terbalik: "sampai" tidak boleh lebih kecil dari "dari".',
+            'naik_gaji_nominal.min' => 'Batas atas kenaikan gaji harus lebih dari 0.',
             'kelebihan.required' => 'Tulis kelebihan pegawai.',
             'kekurangan.required' => 'Tulis kekurangan pegawai.',
             'rekomendasi.required' => 'Pilih rekomendasi kontrak.',
@@ -247,7 +257,8 @@ class EvaluasiKontrakController extends Controller
             'rekomendasi' => $rekomendasi,
             'lama_bulan' => $lama,
             'naik_gaji' => $naik,
-            'naik_gaji_nominal' => $naik ? ($data['naik_gaji_nominal'] ?? null) : null,
+            'naik_gaji_min' => $naik ? (int) $data['naik_gaji_min'] : null,
+            'naik_gaji_nominal' => $naik ? (int) $data['naik_gaji_nominal'] : null,
             'diisi_oleh' => $user->id,
             'diisi_pada' => now(),
             'status' => $baruDiisi ? EvaluasiKontrak::STATUS_MENUNGGU_SDM : $e->status,

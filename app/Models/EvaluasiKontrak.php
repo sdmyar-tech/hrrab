@@ -41,7 +41,7 @@ class EvaluasiKontrak extends Model
 
     protected $fillable = [
         'data_pegawai_id', 'unit_kerja', 'status_kerja', 'tanggal_habis_kontrak', 'status',
-        'rekomendasi', 'lama_bulan', 'naik_gaji', 'naik_gaji_nominal', 'naik_gaji_keterangan', 'nilai', 'total_nilai', 'rata_nilai', 'periode_mulai', 'periode_selesai', 'catatan', 'kelebihan', 'kekurangan', 'diisi_oleh', 'diisi_pada',
+        'rekomendasi', 'lama_bulan', 'naik_gaji', 'naik_gaji_min', 'naik_gaji_nominal', 'naik_gaji_keterangan', 'nilai', 'total_nilai', 'rata_nilai', 'periode_mulai', 'periode_selesai', 'catatan', 'kelebihan', 'kekurangan', 'diisi_oleh', 'diisi_pada',
         'keputusan', 'keputusan_lama_bulan', 'keputusan_naik_gaji', 'keputusan_naik_gaji_nominal', 'catatan_sdm', 'diputuskan_oleh', 'diputuskan_pada', 'ttd_jadwal', 'ttd_lokasi',
     ];
 
@@ -54,6 +54,7 @@ class EvaluasiKontrak extends Model
         'keputusan_lama_bulan' => 'integer',
         'naik_gaji' => 'boolean',
         'keputusan_naik_gaji' => 'boolean',
+        'naik_gaji_min' => 'integer',
         'naik_gaji_nominal' => 'integer',
         'keputusan_naik_gaji_nominal' => 'integer',
         'nilai' => 'array',
@@ -108,11 +109,13 @@ class EvaluasiKontrak extends Model
         return $n === null ? '-' : 'Rp ' . number_format($n, 0, ',', '.');
     }
 
-    /** Rekomendasi penilai, mis. "Lanjut kontrak 12 bulan, direkomendasikan naik gaji Rp 300.000". */
+    /** Rekomendasi penilai, mis. "Lanjut kontrak 12 bulan, direkomendasikan naik gaji Rp 0 s.d. Rp 300.000". */
     public function labelRekomendasi(): string
     {
-        $naik = $this->naik_gaji && $this->rekomendasi !== self::TIDAK
-            ? 'direkomendasikan naik gaji' . ($this->naik_gaji_nominal ? ' ' . self::rupiah($this->naik_gaji_nominal) : '') : null;
+        // Kisaran kenaikan (bukan total gaji). Data lama tanpa batas bawah: satu angka.
+        $kisaran = $this->naik_gaji_nominal
+            ? ' ' . ($this->naik_gaji_min === null ? '' : self::rupiah($this->naik_gaji_min) . ' s.d. ') . self::rupiah($this->naik_gaji_nominal) : '';
+        $naik = $this->naik_gaji && $this->rekomendasi !== self::TIDAK ? 'direkomendasikan naik gaji' . $kisaran : null;
 
         return implode(', ', array_filter([$this->rekomendasi ? self::labelPilihan($this->rekomendasi, $this->lama_bulan) : null, $naik])) ?: '-';
     }
