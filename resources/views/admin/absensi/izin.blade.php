@@ -86,7 +86,7 @@
                             <span class="d-block">{{ $z->sasaranLabel() }}</span>
                             <span class="hr-sel-sub"><i class="bi {{ $sasaran[0] }} me-1" aria-hidden="true"></i>{{ $sasaran[1] }}</span>
                         </td>
-                        <td class="hr-angka"><span class="abs-jam">{{ $z->menit }}</span> menit</td>
+                        <td class="hr-angka">{{ $z->jam_sampai ? 'sampai' : '' }} <span class="abs-jam">{{ $z->jam_sampai ? $z->jamSampai() : $z->menit }}</span> {{ $z->jam_sampai ? '' : 'menit' }}</td>
                         <td>
                             <span class="d-block">{{ $z->alasan }}</span>
                             <span class="hr-sel-sub">oleh {{ $z->pembuat?->name ?? '-' }}</span>

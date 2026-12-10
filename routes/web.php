@@ -464,6 +464,7 @@ Route::middleware(['auth', 'nocache'])->group(function () {
         // Kalender pegawai: semua akun internal melihat; tanggal merah hanya diatur Super Admin & Kepala SDM.
         Route::get('/kalender', [KalenderController::class, 'index'])->name('kalender.index');
         Route::get('/kalender/export', [KalenderController::class, 'export'])->name('kalender.export');
+        Route::post('/kalender/dispensasi', [KalenderController::class, 'dispensasi'])->middleware('can:absensi.manage')->name('kalender.dispensasi');
         Route::middleware('can:kalender.manage')->prefix('kalender')->name('kalender.')->group(function () {
             Route::post('/sinkron', [KalenderController::class, 'sinkron'])->name('sinkron');
             Route::post('/', [KalenderController::class, 'store'])->name('store');

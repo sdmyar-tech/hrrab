@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\HariLibur;
+use App\Models\IzinAbsensi;
 use App\Models\PengajuanCuti;
 use App\Models\PengajuanIzinKeluar;
 use App\Models\User;
@@ -65,6 +66,14 @@ class KalenderController extends Controller
                 });
         }
 
+        // Dispensasi / izin telat hari itu: pengelola absensi melihat semua yang umum; pegawai hanya yang berlaku untuknya.
+        $kelolaAbsensi = $user->can(Izin::ABSENSI_MANAGE);
+        $unit = $pegawai?->kepegawaian?->unit_kerja;
+        $dispensasi = IzinAbsensi::with('pembuat')->where('jenis', IzinAbsensi::JENIS_TELAT)
+            ->whereBetween('tanggal', [$awalGrid->toDateString(), $akhirGrid->toDateString().' 23:59:59'])->orderBy('id')->get()
+            ->filter(fn (IzinAbsensi $z) => ($kelolaAbsensi && ! $z->data_pegawai_id) || $z->berlakuUntuk((int) $pegawai?->id, $unit))
+            ->groupBy(fn (IzinAbsensi $z) => $z->tanggal->toDateString());
+
         $tahun = (int) $request->query('tahun', $bulan->year);
 
         return view('kalender.index', [
@@ -79,6 +88,10 @@ class KalenderController extends Controller
             'tahun' => $tahun,
             'daftarTahun' => HariLibur::whereYear('tanggal', $tahun)->orderBy('tanggal')->get(),
             'bisaKelola' => $user->can(Izin::KALENDER_MANAGE),
+            'dispensasi' => $dispensasi,
+            'bisaDispensasi' => $kelolaAbsensi && IzinAbsensi::bisaSampaiJam(),
+            'unitOpsi' => $kelolaAbsensi ? DB::table('kepegawaians')->join('data_pegawais', 'data_pegawais.id', '=', 'kepegawaians.data_pegawai_id')
+                ->where('data_pegawais.ikut_absensi', true)->whereNotNull('unit_kerja')->distinct()->orderBy('unit_kerja')->pluck('unit_kerja', 'unit_kerja')->all() : [],
             'sinkronTerakhir' => SinkronLibur::terakhir(),
         ]);
     }
@@ -128,6 +141,35 @@ class KalenderController extends Controller
         });
 
         return $this->kembali($periode->getStartDate(), "Tanggal merah \"{$v['nama']}\" ditambahkan ({$periode->count()} hari).");
+    }
+
+    /** Dispensasi masuk: pada tanggal itu boleh datang sampai jam tertentu (semua pegawai atau satu bagian). */
+    public function dispensasi(Request $request): RedirectResponse
+    {
+        $v = $request->validate([
+            'tanggal' => ['required', 'date'],
+            'jam_sampai' => ['required', 'date_format:H:i'],
+            'sasaran' => ['required', Rule::in(['semua', 'unit'])],
+            'unit_kerja' => ['required_if:sasaran,unit', 'nullable', 'string', 'max:255'],
+            'alasan' => ['required', 'string', 'max:255'],
+        ], [
+            'jam_sampai.required' => 'Isi sampai jam berapa pegawai boleh datang.',
+            'unit_kerja.required_if' => 'Pilih bagian.',
+            'alasan.required' => 'Isi alasan, mis. "Hujan deras".',
+        ]);
+        $tanggal = Carbon::parse($v['tanggal'])->startOfDay();
+        $unit = $v['sasaran'] === 'unit' ? $v['unit_kerja'] : null;
+
+        // Satu dispensasi per tanggal & sasaran: mengisi lagi berarti mengubahnya.
+        $lama = IzinAbsensi::where('jenis', IzinAbsensi::JENIS_TELAT)->whereNotNull('jam_sampai')->whereNull('data_pegawai_id')
+            ->whereDate('tanggal', $tanggal)->where(fn ($q) => $unit === null ? $q->whereNull('unit_kerja') : $q->where('unit_kerja', $unit))->first();
+        ($lama ?? new IzinAbsensi())->fill([
+            'tanggal' => $tanggal, 'jenis' => IzinAbsensi::JENIS_TELAT, 'menit' => null, 'jam_sampai' => $v['jam_sampai'],
+            'unit_kerja' => $unit, 'alasan' => $v['alasan'], 'dibuat_oleh' => Auth::id(),
+        ])->save();
+
+        return $this->kembali($tanggal, "Dispensasi masuk sampai {$v['jam_sampai']} pada {$tanggal->translatedFormat('d M Y')} untuk "
+            . ($unit ? "bagian {$unit}" : 'semua pegawai') . ' disimpan.');
     }
 
     /** Ubah tanggal merah; libur hasil API yang diubah menjadi manual agar tidak tertimpa sinkron berikutnya. */

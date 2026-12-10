@@ -10,11 +10,15 @@
     $liburBulanIni = $daftarTahun->filter(fn ($h) => $h->tanggal->isSameMonth($bulan));
     $agendaBulan = collect($hari)->filter(fn ($t) => $t->isSameMonth($bulan))
         ->flatMap(fn ($t) => collect($agenda[$t->toDateString()] ?? [])->map(fn ($a) => $a + ['tanggal' => $t]))->values();
+    $teksDispensasi = fn ($z) => ($z->jam_sampai ? 'Masuk s/d ' . $z->jamSampai() : 'Telat +' . $z->menit . ' mnt') . ($z->unit_kerja ? ' · ' . $z->unit_kerja : '');
+    $agendaBulan = $agendaBulan->concat($dispensasi->flatten(1)->filter(fn ($z) => $z->tanggal->isSameMonth($bulan))
+        ->map(fn ($z) => ['tanggal' => $z->tanggal, 'teks' => $teksDispensasi($z), 'jenis' => 'dispensasi', 'menunggu' => false]));
+    $bisaAtur = $bisaKelola || $bisaDispensasi;
 @endphp
 <main class="dashboard-content">
     <div class="container-fluid">
         <x-page-header title="Kalender Pegawai" eyebrow="Kepegawaian"
-            subtitle="Tanggal merah, hari kerja, serta cuti & izin Anda. Tanggal merah memengaruhi hitungan hari kerja, absensi, dan cuti.">
+            subtitle="Tanggal merah, dispensasi masuk, hari kerja, serta cuti & izin Anda.{{ $bisaAtur ? ' Klik kotak tanggal untuk mengaturnya.' : '' }}">
             <x-slot:actions>
                 @include('partials.tombol-ekspor', ['eksporRoute' => 'kalender.export', 'eksporParam' => ['tahun' => $tahun], 'eksporTeks' => "Ekspor {$tahun}"])
                 @if ($bisaKelola)
@@ -22,6 +26,9 @@
                         @csrf
                         <x-button type="submit" variant="secondary" icon="bi-arrow-repeat">Sinkronkan</x-button>
                     </form>
+                @endif
+                @if ($bisaAtur)
+                    <x-button icon="bi-plus-lg" data-bs-toggle="modal" data-bs-target="#modalHari">Atur Tanggal</x-button>
                 @endif
             </x-slot:actions>
         </x-page-header>
@@ -70,12 +77,12 @@
                                     ! in_array($t->dayOfWeekIso, $hariKerja, true) ? 'akhir-pekan' : null,
                                     $merah ? 'merah' : null,
                                     $t->isToday() ? 'kini' : null,
-                                    $bisaKelola && ! $l ? 'bisa-pilih' : null,
+                                    $bisaAtur ? 'bisa-pilih' : null,
                                 ])->filter()->implode(' ');
                             @endphp
                             <div class="kl-sel {{ $kelas }}" role="gridcell" data-tanggal="{{ $iso }}"
                                 @if ($t->isToday()) aria-current="date" @endif
-                                @if ($bisaKelola && ! $l) title="Klik untuk menjadikan tanggal merah" tabindex="0" @endif>
+                                @if ($bisaAtur) title="Klik untuk mengatur tanggal ini" tabindex="0" @endif>
                                 <span class="kl-angka">{{ $t->day }}</span>
                                 @if ($jam)
                                     <span class="kl-jam" title="Jam kerja">{{ $jam['masuk'] }}–{{ $jam['pulang'] }}</span>
@@ -83,6 +90,9 @@
                                 @if ($l)
                                     <span class="kl-chip {{ $l->aktif ? 'libur' : 'libur-mati' }}" title="{{ $l->nama }} — {{ $l->jenisLabel() }}{{ $l->aktif ? '' : ' (dinonaktifkan: tetap masuk)' }}">{{ $l->nama }}</span>
                                 @endif
+                                @foreach ($dispensasi[$iso] ?? [] as $z)
+                                    <span class="kl-chip dispensasi" title="{{ $teksDispensasi($z) }} — {{ $z->alasan }}">{{ $z->jam_sampai ? 's/d ' . $z->jamSampai() : '+' . $z->menit . ' mnt' }}</span>
+                                @endforeach
                                 @foreach ($agenda[$iso] ?? [] as $a)
                                     <span class="kl-chip {{ $a['jenis'] }} {{ $a['menunggu'] ? 'menunggu' : '' }}" title="{{ $a['teks'] }}{{ $a['menunggu'] ? ' (menunggu persetujuan)' : '' }}">{{ $a['teks'] }}</span>
                                 @endforeach
@@ -92,6 +102,7 @@
 
                     <div class="kl-legenda">
                         <span><i class="kotak merah"></i>Tanggal merah</span>
+                        <span><i class="kotak dispensasi"></i>Dispensasi masuk</span>
                         <span><i class="kotak cuti"></i>Cuti saya</span>
                         <span><i class="kotak izin"></i>Izin saya</span>
                         <span><i class="kotak menunggu"></i>Menunggu persetujuan</span>
@@ -106,7 +117,7 @@
                             <li class="hr-list-item">
                                 <span class="dash-tanggal {{ $a['jenis'] === 'libur' ? 'is-merah' : '' }}"><span>{{ $a['tanggal']->translatedFormat('D') }}</span><strong>{{ $a['tanggal']->format('d') }}</strong></span>
                                 <span class="hr-list-utama"><span class="hr-list-judul text-wrap">{{ $a['teks'] }}</span>
-                                    <span class="hr-list-sub">{{ ['libur' => 'Tanggal merah', 'libur-mati' => 'Tanggal merah (nonaktif)', 'cuti' => 'Cuti saya', 'izin' => 'Izin saya'][$a['jenis']] ?? '' }}{{ $a['menunggu'] ? ' · menunggu persetujuan' : '' }}</span></span>
+                                    <span class="hr-list-sub">{{ ['libur' => 'Tanggal merah', 'libur-mati' => 'Tanggal merah (nonaktif)', 'cuti' => 'Cuti saya', 'izin' => 'Izin saya', 'dispensasi' => 'Dispensasi masuk'][$a['jenis']] ?? '' }}{{ $a['menunggu'] ? ' · menunggu persetujuan' : '' }}</span></span>
                             </li>
                         @empty
                             <li><x-empty-state icon="bi-calendar-check" compact>Tidak ada tanggal merah atau agenda bulan ini.</x-empty-state></li>
@@ -129,25 +140,6 @@
                         @endforelse
                     </ul>
                 </x-card>
-
-                @if ($bisaKelola)
-                    <x-card title="Tambah Tanggal Merah" icon="bi-plus-circle" id="tambah-libur">
-                        <form action="{{ route('kalender.store') }}" method="POST" data-confirm="Simpan tanggal merah ini?">
-                            @csrf
-                            {{-- Galat isian ditampilkan di halaman ini; banner global tidak perlu. --}}
-                            @section('galat-di-halaman', '1')
-                            <div class="row gx-2">
-                                <div class="col-6"><x-input name="mulai" id="kl-mulai" type="date" label="Tanggal" required /></div>
-                                <div class="col-6"><x-input name="selesai" id="kl-selesai" type="date" label="Sampai" optional /></div>
-                            </div>
-                            <x-input name="nama" id="kl-nama" label="Nama" maxlength="150" placeholder="Contoh: Milad Yayasan Abdurrab" required />
-                            <x-select name="jenis" id="kl-jenis" label="Jenis" :options="\App\Models\HariLibur::JENIS" selected="yayasan" placeholder="Pilih jenis" required />
-                            <x-input name="keterangan" id="kl-keterangan" label="Keterangan" optional maxlength="255" placeholder="Contoh: cuti bersama" />
-                            <x-button type="submit" block icon="bi-calendar-plus">Simpan Tanggal Merah</x-button>
-                            <p class="form-text mb-0 mt-2">Tip: klik tanggal di kalender untuk mengisi tanggal otomatis. Tanggal merah manual tidak pernah diubah sinkron API.</p>
-                        </form>
-                    </x-card>
-                @endif
 
                 <x-card :padding="false" class="kl-tahun">
                     <div class="kl-kepala">
@@ -209,6 +201,10 @@
         </div>
     </div>
 </main>
+
+@if ($bisaAtur)
+    @include('kalender._atur-tanggal')
+@endif
 
 @if ($bisaKelola)
     <div class="modal fade hr-modal" id="modalUbahLibur" tabindex="-1" aria-labelledby="judulUbahLibur" aria-hidden="true">
@@ -278,6 +274,8 @@
     .kl-chip { display: block; font-size: var(--hr-text-xs); font-weight: var(--hr-weight-semibold); line-height: 1.3; padding: 2px 6px; border-radius: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border: 1px solid transparent; }
     .kl-chip.libur { background: var(--hr-danger); color: #fff; }
     .kl-chip.libur-mati { background: transparent; color: var(--admin-muted); border-color: var(--admin-border); text-decoration: line-through; }
+    .kl-chip.dispensasi { background: var(--hr-warning-soft); color: var(--hr-warning); }
+    .kl-legenda .kotak.dispensasi { background: var(--hr-warning-soft); border: 1px solid var(--hr-warning); }
     .kl-chip.cuti { background: var(--hr-info-soft); color: var(--hr-info); }
     .kl-chip.izin { background: var(--hr-success-soft); color: var(--hr-success); }
     .kl-chip.menunggu { background: transparent; border-style: dashed; border-color: currentColor; }
@@ -311,19 +309,6 @@
 @if ($bisaKelola)
     <script>
         document.addEventListener('DOMContentLoaded', function () {
-            // Klik / Enter pada tanggal (yang belum tanggal merah) → isi form tambah.
-            const mulai = document.getElementById('kl-mulai');
-            document.querySelectorAll('.kl-sel.bisa-pilih').forEach((sel) => {
-                const pilih = () => {
-                    mulai.value = sel.dataset.tanggal;
-                    document.getElementById('kl-selesai').value = '';
-                    document.getElementById('tambah-libur').scrollIntoView({ behavior: 'smooth', block: 'center' });
-                    document.getElementById('kl-nama').focus({ preventScroll: true });
-                };
-                sel.addEventListener('click', pilih);
-                sel.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pilih(); } });
-            });
-
             const modal = document.getElementById('modalUbahLibur');
             modal.addEventListener('show.bs.modal', (e) => {
                 const t = e.relatedTarget, f = modal.querySelector('form');

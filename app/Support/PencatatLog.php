@@ -61,6 +61,7 @@ class PencatatLog
         'kalender.alih' => ['ubah', 'Kalender', 'Mengaktifkan/menonaktifkan tanggal merah'],
         'kalender.destroy' => ['hapus', 'Kalender', 'Menghapus tanggal merah'],
         'kalender.sinkron' => ['ubah', 'Kalender', 'Menyinkronkan tanggal merah dari API'],
+        'kalender.dispensasi' => ['tambah', 'Kalender', 'Memberi dispensasi masuk'],
         'admin.unit.store' => ['tambah', 'Master Bagian', 'Menambah bagian'],
         'admin.unit.update' => ['ubah', 'Master Bagian', 'Mengubah bagian'],
         'admin.unit.destroy' => ['hapus', 'Master Bagian', 'Menghapus bagian'],

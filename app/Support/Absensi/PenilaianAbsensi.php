@@ -189,7 +189,8 @@ class PenilaianAbsensi
             $jamMasuk = self::menit($jam['masuk']);
             $jamPulang = self::menit($jam['pulang']);
             $telat = max(0, $masuk - $jamMasuk);
-            $izinTelat = $izin->where('jenis', IzinAbsensi::JENIS_TELAT)->max('menit');
+            // Kelonggaran hari itu: berupa menit, atau jam ("boleh datang sampai 09:00") yang dihitung dari jam masuk pegawai.
+            $izinTelat = $izin->where('jenis', IzinAbsensi::JENIS_TELAT)->map(fn (IzinAbsensi $z) => $z->menitUntuk($jamMasuk))->max();
             // Izin Telat Masuk pegawai yang disetujui: telat sampai jam tiba yang diizinkan.
             if ($izinTelatPegawai) {
                 $izinTelat = max($izinTelat ?? 0, self::menit($izinTelatPegawai->jamTiba()) - $jamMasuk);
@@ -202,7 +203,8 @@ class PenilaianAbsensi
                 default => 'telat',
             };
             if ($h['status'] === 'telat_izin') {
-                $alasan = $izin->where('jenis', IzinAbsensi::JENIS_TELAT)->pluck('alasan');
+                $alasan = $izin->where('jenis', IzinAbsensi::JENIS_TELAT)
+                    ->map(fn (IzinAbsensi $z) => $z->jam_sampai ? "{$z->alasan} (dispensasi sampai {$z->jamSampai()})" : $z->alasan);
                 if ($izinTelatPegawai) {
                     $alasan->push($izinTelatPegawai->keperluanLabel() . ' — ' . $izinTelatPegawai->alasan);
                 }

@@ -70,6 +70,7 @@ class IzinAbsensiController extends Controller
                 $z->tanggal->translatedFormat('l'),
                 IzinAbsensi::JENIS[$z->jenis] ?? $z->jenis,
                 $z->menit,
+                $z->jamSampai(),
                 $z->sasaranLabel(),
                 $z->dataPegawai?->nip,
                 $z->alasan,
@@ -77,7 +78,7 @@ class IzinAbsensiController extends Controller
             ]);
 
         return ExcelExporter::download(ExcelExporter::namaFile('izin-absensi-' . $bulan->format('Y-m')), [
-            'Tanggal', 'Hari', 'Jenis', 'Menit', 'Berlaku Untuk', 'NIP', 'Alasan', 'Dibuat Oleh',
+            'Tanggal', 'Hari', 'Jenis', 'Menit', 'Sampai Jam', 'Berlaku Untuk', 'NIP', 'Alasan', 'Dibuat Oleh',
         ], $rows, 'Izin Telat & Pulang Cepat');
     }
 
