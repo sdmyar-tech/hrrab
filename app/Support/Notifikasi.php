@@ -155,9 +155,10 @@ class Notifikasi
     public static function evaluasiKontrakDiisi(EvaluasiKontrak $e, ?iterable $penerima = null): void
     {
         $e->loadMissing('dataPegawai.kepegawaian');
+        $saran = $e->rekomendasi ? ' Rekomendasi: ' . $e->labelRekomendasi() . '.' : '';
         $pemutus = $penerima ?? EvaluasiKontrakAlur::pemutus($e->dataPegawai, $e->unit_kerja)->filter(fn (User $u) => EvaluasiKontrakAlur::bisaPutuskan($u, $e));
         self::kirim($pemutus, 'Evaluasi kontrak menunggu keputusan',
-            ($e->dataPegawai?->nama_lengkap ?? '-') . " — total nilai {$e->total_nilai} (" . EvaluasiKontrak::predikat($e->total_nilai) . ').',
+            ($e->dataPegawai?->nama_lengkap ?? '-') . " — total nilai {$e->total_nilai} (" . EvaluasiKontrak::predikat($e->total_nilai) . ').' . $saran,
             route('admin.evaluasi-kontrak.show', $e), Pemberitahuan::JENIS_TUGAS, 'bi-clipboard-check', null,
             TugasNotifikasi::penanda(TugasNotifikasi::EVALUASI_KONTRAK, $e->id));
     }

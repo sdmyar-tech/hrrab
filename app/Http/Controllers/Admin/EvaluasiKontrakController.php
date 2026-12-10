@@ -24,8 +24,8 @@ use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 /**
- * Evaluasi kontrak: penilai memberi nilai (H-30), pemutus (Kepala SDM; GM untuk Kepala SDM) memutuskan
- * beserta jadwal & lokasi TTD kontrak. Penilai yang sekaligus pemutus mengisi keduanya sekali jalan.
+ * Evaluasi kontrak: penilai (kepala bagian) memberi nilai, kelebihan, kekurangan & rekomendasi (H-30); pemutus
+ * (Kepala SDM; GM untuk Kepala SDM) memberi keputusan akhir. Penilai yang sekaligus pemutus mengisi sekali jalan.
  */
 class EvaluasiKontrakController extends Controller
 {
@@ -67,7 +67,7 @@ class EvaluasiKontrakController extends Controller
             $e->dataPegawai?->nama_lengkap, $e->dataPegawai?->nip, $e->unit_kerja, $e->status_kerja,
             'Ke-' . ($nomor[$e->id] ?? 1), $e->tanggal_habis_kontrak->format('d-m-Y'), $e->sisaHari(), $e->statusLabel(),
             $e->pengisi?->name, $e->diisi_pada?->format('d-m-Y H:i'), $e->total_nilai, $e->rataNilai(), EvaluasiKontrak::predikat($e->total_nilai),
-            $e->rekomendasi ? $e->labelRekomendasi() : null, $e->catatan,
+            $e->kelebihan, $e->kekurangan, $e->rekomendasi || $e->naik_gaji ? $e->labelRekomendasi() : null, $e->catatan,
             $e->keputusan ? $e->labelKeputusan() : null, $e->pemutus?->name, $e->diputuskan_pada?->format('d-m-Y H:i'), $e->catatan_sdm, $e->labelTtd(),
         ]);
         $nilai = $daftar->filter(fn (EvaluasiKontrak $e) => $e->nilai)->map(fn (EvaluasiKontrak $e) => [
@@ -79,7 +79,7 @@ class EvaluasiKontrakController extends Controller
         return ExcelExporter::downloadMultiSheet(ExcelExporter::namaFile('evaluasi-kontrak-' . $tab), [
             ['name' => 'Evaluasi Kontrak', 'headers' => [
                 'Pegawai', 'NIP', 'Bagian', 'Status Kerja', 'Kontrak Ke-', 'Habis Kontrak', 'Sisa Hari', 'Status', 'Penilai', 'Dinilai Pada', 'Total Nilai', 'Rata-rata',
-                'Predikat', 'Rekomendasi Penilai', 'Catatan Penilai', 'Keputusan', 'Diputuskan Oleh', 'Diputuskan Pada', 'Catatan SDM', 'Jadwal TTD',
+                'Predikat', 'Kelebihan Pegawai', 'Kekurangan Pegawai', 'Rekomendasi Penilai', 'Catatan Penilai', 'Keputusan Akhir', 'Diputuskan Oleh', 'Diputuskan Pada', 'Catatan SDM', 'Jadwal TTD',
             ], 'rows' => $ringkas],
             ['name' => 'Nilai per Butir', 'headers' => [
                 'Pegawai', 'Bagian', 'Total', ...array_map(fn ($k) => "Rata {$k}", $bagian), ...array_map(fn ($no) => "Butir {$no}", $butir),
@@ -189,7 +189,7 @@ class EvaluasiKontrakController extends Controller
         ]);
     }
 
-    /** Penilai memberi nilai 50 butir (+ catatan). Bila sekaligus pemutus, keputusan & jadwal TTD ikut diisi. */
+    /** Penilai memberi nilai 50 butir, kelebihan, kekurangan & rekomendasi. Bila sekaligus pemutus, keputusan akhir ikut diisi. */
     public function isi(Request $request, EvaluasiKontrak $evaluasiKontrak): RedirectResponse
     {
         $user = $this->pengguna();
@@ -198,13 +198,26 @@ class EvaluasiKontrakController extends Controller
         $satuLangkah = EvaluasiKontrakAlur::satuLangkah($user, $e);
 
         $butir = EvaluasiKontrak::butir();
+        $this->angkaSaja($request, 'naik_gaji_nominal');
         $data = $request->validate([
             'nilai' => ['required', 'array'],
             'nilai.*' => ['integer', Rule::in(array_keys(config('penilaian_kontrak.skala')))],
             'periode_mulai' => ['nullable', 'date'],
             'periode_selesai' => ['nullable', 'date', 'after_or_equal:periode_mulai'],
             'catatan' => ['nullable', 'string', 'max:1000'],
+            'kelebihan' => ['required', 'string', 'max:1000'],
+            'kekurangan' => ['required', 'string', 'max:1000'],
+            // Satu langkah: rekomendasi = keputusan akhir yang diisi di bawahnya.
+            'rekomendasi' => [$satuLangkah ? 'nullable' : 'required', Rule::in(array_keys(EvaluasiKontrak::PILIHAN))],
+            'lama_bulan' => ['nullable', 'required_if:rekomendasi,' . EvaluasiKontrak::PERPANJANG, 'integer', Rule::in(EvaluasiKontrak::LAMA_BULAN)],
+            // Naik gaji: hanya usulan (tidak terhubung ke penggajian).
+            'naik_gaji' => ['nullable', 'boolean'],
+            'naik_gaji_nominal' => ['nullable', 'integer', 'min:1', 'max:100000000'],
         ], [
+            'kelebihan.required' => 'Tulis kelebihan pegawai.',
+            'kekurangan.required' => 'Tulis kekurangan pegawai.',
+            'rekomendasi.required' => 'Pilih rekomendasi kontrak.',
+            'lama_bulan.required_if' => 'Pilih lama lanjut kontrak.',
             'nilai.required' => 'Isi penilaian setiap butir.',
             'nilai.*.in' => 'Nilai hanya 1–4.',
             'periode_selesai.after_or_equal' => 'Akhir periode penilaian tidak boleh sebelum awalnya.',
@@ -217,6 +230,9 @@ class EvaluasiKontrakController extends Controller
             throw ValidationException::withMessages(['nilai' => 'Masih ada ' . count($kosong) . ' butir belum dinilai (no. ' . implode(', ', array_slice($kosong, 0, 10)) . (count($kosong) > 10 ? ', …' : '') . ').']);
         }
         $keputusan = $satuLangkah ? $this->validasiKeputusan($request) : null;
+        $rekomendasi = $keputusan['keputusan'] ?? $data['rekomendasi'];
+        $lama = $keputusan ? $keputusan['keputusan_lama_bulan'] : ($rekomendasi === EvaluasiKontrak::PERPANJANG ? (int) $data['lama_bulan'] : null);
+        $naik = $rekomendasi !== EvaluasiKontrak::TIDAK && $request->boolean('naik_gaji');
 
         $baruDiisi = $e->status === EvaluasiKontrak::STATUS_MENUNGGU_ATASAN;
         $e->update([
@@ -226,6 +242,12 @@ class EvaluasiKontrakController extends Controller
             'periode_mulai' => $data['periode_mulai'] ?? null,
             'periode_selesai' => $data['periode_selesai'] ?? null,
             'catatan' => $data['catatan'] ?? null,
+            'kelebihan' => $data['kelebihan'],
+            'kekurangan' => $data['kekurangan'],
+            'rekomendasi' => $rekomendasi,
+            'lama_bulan' => $lama,
+            'naik_gaji' => $naik,
+            'naik_gaji_nominal' => $naik ? ($data['naik_gaji_nominal'] ?? null) : null,
             'diisi_oleh' => $user->id,
             'diisi_pada' => now(),
             'status' => $baruDiisi ? EvaluasiKontrak::STATUS_MENUNGGU_SDM : $e->status,
@@ -259,7 +281,7 @@ class EvaluasiKontrakController extends Controller
     {
         $user = $this->pengguna();
         $e = $evaluasiKontrak->load('dataPegawai.kepegawaian');
-        abort_unless(EvaluasiKontrakAlur::bisaAturTtd($user, $e), 403, 'Jadwal TTD diatur pemutus setelah keputusan perpanjang / angkat tetap.');
+        abort_unless(EvaluasiKontrakAlur::bisaAturTtd($user, $e), 403, 'Jadwal TTD diatur pemutus setelah keputusan lanjut kontrak / pegawai tetap.');
 
         $data = $request->validate([
             'ttd_jadwal' => ['required', 'date'],
@@ -271,42 +293,36 @@ class EvaluasiKontrakController extends Controller
         return redirect()->route('admin.evaluasi-kontrak.show', $e)->with('success', 'Jadwal TTD kontrak tersimpan: ' . $e->labelTtd() . '.');
     }
 
-    /** Validasi isian keputusan (dipakai form keputusan & form sekali isi). */
+    /** Nominal boleh diketik "Rp 300.000" / "300.000": simpan angkanya saja. */
+    private function angkaSaja(Request $request, string $isian): void
+    {
+        if ($request->filled($isian)) {
+            $request->merge([$isian => preg_replace('/\D/', '', (string) $request->input($isian))]);
+        }
+    }
+
+    /** Validasi keputusan akhir (dipakai form keputusan & form sekali isi). Jadwal TTD & catatan boleh menyusul. */
     private function validasiKeputusan(Request $request): array
     {
-        // Nominal boleh diketik "Rp 300.000" / "300.000": simpan angkanya saja.
-        if ($request->filled('keputusan_naik_gaji_nominal')) {
-            $request->merge(['keputusan_naik_gaji_nominal' => preg_replace('/\D/', '', (string) $request->input('keputusan_naik_gaji_nominal'))]);
-        }
         $tidak = $request->input('keputusan') === EvaluasiKontrak::TIDAK;
         $data = $request->validate([
             'keputusan' => ['required', Rule::in(array_keys(EvaluasiKontrak::PILIHAN))],
             'keputusan_lama_bulan' => ['nullable', 'required_if:keputusan,' . EvaluasiKontrak::PERPANJANG, 'integer', Rule::in(EvaluasiKontrak::LAMA_BULAN)],
-            // Naik gaji: hanya catatan nominal (tidak terhubung ke penggajian).
-            'keputusan_naik_gaji' => ['nullable', 'boolean'],
-            'keputusan_naik_gaji_nominal' => ['nullable', 'required_if_accepted:keputusan_naik_gaji', 'integer', 'min:1', 'max:100000000'],
-            'catatan_sdm' => ['nullable', 'required_if:keputusan,' . EvaluasiKontrak::TIDAK, 'string', 'max:1000'],
-            // Perpanjang / angkat tetap: jadwal & lokasi tanda tangan kontrak wajib.
-            'ttd_jadwal' => [$tidak ? 'nullable' : 'required', 'date'],
-            'ttd_lokasi' => [$tidak ? 'nullable' : 'required', 'string', 'max:150'],
+            'catatan_sdm' => ['nullable', 'string', 'max:1000'],
+            'ttd_jadwal' => ['nullable', 'date'],
+            'ttd_lokasi' => ['nullable', 'string', 'max:150'],
         ], [
-            'keputusan.required' => 'Pilih keputusan.',
-            'keputusan_lama_bulan.required_if' => 'Pilih lama perpanjangan.',
-            'keputusan_naik_gaji_nominal.required_if_accepted' => 'Isi nominal kenaikan gaji.',
-            'catatan_sdm.required_if' => 'Tulis alasan bila kontrak tidak diperpanjang.',
-            'ttd_jadwal.required' => 'Isi tanggal & jam tanda tangan kontrak.',
-            'ttd_lokasi.required' => 'Isi lokasi tanda tangan kontrak.',
+            'keputusan.required' => 'Pilih keputusan akhir.',
+            'keputusan_lama_bulan.required_if' => 'Pilih lama lanjut kontrak.',
         ]);
-        $naik = ! $tidak && $request->boolean('keputusan_naik_gaji');
+        $jadwal = $tidak ? null : ($data['ttd_jadwal'] ?? null);
 
         return [
             'keputusan' => $data['keputusan'],
             'keputusan_lama_bulan' => $data['keputusan'] === EvaluasiKontrak::PERPANJANG ? (int) $data['keputusan_lama_bulan'] : null,
-            'keputusan_naik_gaji' => $naik,
-            'keputusan_naik_gaji_nominal' => $naik ? (int) $data['keputusan_naik_gaji_nominal'] : null,
             'catatan_sdm' => $data['catatan_sdm'] ?? null,
-            'ttd_jadwal' => $tidak ? null : $data['ttd_jadwal'],
-            'ttd_lokasi' => $tidak ? null : $data['ttd_lokasi'],
+            'ttd_jadwal' => $jadwal,
+            'ttd_lokasi' => $jadwal ? ($data['ttd_lokasi'] ?? EvaluasiKontrak::TTD_LOKASI_BAWAAN) : null,
         ];
     }
 

@@ -1,0 +1,51 @@
+{{--
+    Bagian penilai (kepala bagian) setelah skor 1–4: kelebihan, kekurangan, rekomendasi, dan usulan naik gaji.
+    $e = EvaluasiKontrak, $satuLangkah = penilai sekaligus pemutus (rekomendasi tidak ditanya: keputusannya diisi di bawah).
+--}}
+@php
+    use App\Models\EvaluasiKontrak as EK;
+    $lamaOpsi = collect(EK::LAMA_BULAN)->mapWithKeys(fn ($bln) => [$bln => $bln . ' bulan'])->all();
+@endphp
+<div class="row g-3" data-isian-keputusan>
+    <div class="col-md-6">
+        <x-textarea name="kelebihan" id="kelebihan" label="Kelebihan Pegawai" required rows="3" maxlength="1000" :value="$e->kelebihan"
+            placeholder="Contoh: teliti, cepat tanggap, mudah bekerja sama" field-class="mb-0" />
+    </div>
+    <div class="col-md-6">
+        <x-textarea name="kekurangan" id="kekurangan" label="Kekurangan Pegawai" required rows="3" maxlength="1000" :value="$e->kekurangan"
+            placeholder="Contoh: sering terlambat, kurang berinisiatif" field-class="mb-0" />
+    </div>
+
+    @unless ($satuLangkah)
+        <div class="col-md-6">
+            <x-select name="rekomendasi" id="rekomendasi" label="Rekomendasi Kontrak" :options="EK::PILIHAN" :selected="$e->rekomendasi"
+                placeholder="Pilih rekomendasi" required data-keputusan field-class="mb-0" />
+        </div>
+        <div class="col-md-6" data-jika="perpanjang">
+            <x-select name="lama_bulan" id="lama-rekomendasi" label="Lanjut Kontrak Selama" :options="$lamaOpsi"
+                :selected="$e->lama_bulan ?? 12" field-class="mb-0" />
+        </div>
+    @endunless
+
+    <div class="col-12" data-jika-bukan="tidak">
+        <div class="form-check form-switch mb-0">
+            <input class="form-check-input" type="checkbox" role="switch" name="naik_gaji" id="naik-gaji" value="1"
+                @checked(old('naik_gaji', $e->naik_gaji)) data-naik>
+            <label class="form-check-label fw-semibold" for="naik-gaji">Direkomendasikan naik gaji</label>
+        </div>
+        <div class="hr-field mb-0 mt-2" data-naik-isi>
+            <label class="form-label" for="naik-gaji-nominal">Nominal yang diusulkan <span class="hr-field-opsional">(opsional)</span></label>
+            <div class="input-group">
+                <span class="input-group-text">Rp</span>
+                <input type="text" inputmode="numeric" name="naik_gaji_nominal" id="naik-gaji-nominal"
+                    class="form-control @error('naik_gaji_nominal') is-invalid @enderror" data-rupiah placeholder="Per bulan, contoh: 300.000"
+                    value="{{ old('naik_gaji_nominal', $e->naik_gaji_nominal ? number_format($e->naik_gaji_nominal, 0, ',', '.') : '') }}">
+            </div>
+            @error('naik_gaji_nominal')
+                <div class="invalid-feedback d-block"><i class="bi bi-exclamation-circle" aria-hidden="true"></i> {{ $message }}</div>
+            @else
+                <div class="form-text">Hanya usulan; tidak mengubah data penggajian.</div>
+            @enderror
+        </div>
+    </div>
+</div>

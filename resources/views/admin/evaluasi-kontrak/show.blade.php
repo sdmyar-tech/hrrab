@@ -64,7 +64,7 @@
 
         @if ($bisaIsi)
             <form action="{{ route('admin.evaluasi-kontrak.isi', $e) }}" method="POST" id="formIsi"
-                data-confirm="{{ $satuLangkah ? 'Simpan penilaian & keputusan? Data kontrak pegawai diperbarui dan pegawai menerima jadwal TTD.' : 'Kirim penilaian ini ke ' . $labelPemutus . '?' }}">
+                data-confirm="{{ $satuLangkah ? 'Simpan penilaian & keputusan akhir? Data kontrak pegawai akan ikut diperbarui.' : 'Kirim penilaian ini ke ' . $labelPemutus . '?' }}">
                 @csrf
         @endif
 
@@ -212,25 +212,36 @@
 
                         <div class="col-12">
                             @if ($bisaIsi)
-                                <x-textarea name="catatan" id="catatan" label="Catatan Penilai" optional rows="3" maxlength="1000" :value="$e->catatan"
-                                    placeholder="Ringkasan kinerja, contoh: target tercapai; perlu meningkatkan ketepatan waktu" field-class="mb-0" />
+                                @include('admin.evaluasi-kontrak._isian-penilai')
+                            @elseif ($e->diisi_pada)
+                                <x-info-list :items="array_filter([
+                                    'Kelebihan pegawai' => $e->kelebihan ? new HtmlString(nl2br(e($e->kelebihan))) : '-',
+                                    'Kekurangan pegawai' => $e->kekurangan ? new HtmlString(nl2br(e($e->kekurangan))) : '-',
+                                    'Rekomendasi penilai' => $e->labelRekomendasi(),
+                                    'Catatan penilai' => $e->catatan ? new HtmlString(nl2br(e($e->catatan))) : false,
+                                ], fn ($v) => $v !== false)" />
+                            @endif
+                        </div>
+
+                        <div class="col-12">
+                            @if ($bisaIsi)
+                                <x-textarea name="catatan" id="catatan" label="Catatan Penilai" optional rows="2" maxlength="1000" :value="$e->catatan"
+                                    placeholder="Hal lain yang perlu diketahui, contoh: akan ditugaskan di unit baru" field-class="mb-0" />
                                 <p class="hr-sel-sub mt-2 mb-0">
-                                    @unless ($satuLangkah)<i class="bi bi-info-circle me-1" aria-hidden="true"></i>Penilai hanya memberi nilai; keputusan kontrak diambil {{ $labelPemutus }}.@endunless
+                                    @unless ($satuLangkah)<i class="bi bi-info-circle me-1" aria-hidden="true"></i>Rekomendasi Anda menjadi bahan keputusan akhir {{ $labelPemutus }}.@endunless
                                     @if ($e->diisi_pada) Terakhir diisi {{ $e->pengisi?->name }} · {{ $e->diisi_pada->translatedFormat('d M Y H:i') }}.@endif
                                 </p>
-                            @elseif ($e->diisi_pada && $e->catatan)
-                                <x-info-list :items="['Catatan penilai' => new HtmlString(nl2br(e($e->catatan)))]" />
                             @endif
                         </div>
                     </x-form-section>
 
-                    {{-- ===== Keputusan (Kepala SDM; GM untuk Kepala SDM) & jadwal TTD ===== --}}
-                    <x-form-section id="keputusan" class="hr-bagian" :title="'Keputusan ' . $labelPemutus" icon="bi-patch-check"
+                    {{-- ===== Keputusan akhir (Kepala SDM; GM untuk Kepala SDM) ===== --}}
+                    <x-form-section id="keputusan" class="hr-bagian" :title="'Keputusan Akhir ' . $labelPemutus" icon="bi-patch-check"
                         :subtitle="$bisaIsi && $bisaPutuskan && ! $satuLangkah ? 'Disimpan terpisah dari nilai lewat tombol Simpan Keputusan.' : null">
                         @if ($e->keputusan)
                             <div class="col-12">
                                 <x-info-list :items="array_filter([
-                                    'Keputusan' => $e->labelKeputusan(),
+                                    'Keputusan akhir' => $e->labelKeputusan(),
                                     'Diputuskan' => collect([$e->pemutus?->name, $e->diputuskan_pada?->translatedFormat('d M Y H:i')])->filter()->implode(' · '),
                                     'Catatan' => $e->catatan_sdm ?: false,
                                     'Jadwal TTD kontrak' => $e->keputusan !== EK::TIDAK ? ($e->labelTtd() ?? 'Belum dijadwalkan') : false,
@@ -259,6 +270,10 @@
                             @if ($bisaPutuskan || $satuLangkah)
                                 <div class="col-12"><p class="hr-form-section-sub mb-0">{{ $satuLangkah ? 'Ubah keputusan:' : 'Ubah keputusan (Admin):' }}</p></div>
                             @endif
+                        @endif
+
+                        @if ($bisaPutuskan && ! $satuLangkah && $e->diisi_pada && $e->rekomendasi)
+                            <div class="col-12"><x-alert tone="info" class="mb-0">Rekomendasi {{ $e->pengisi?->name ?? 'penilai' }}: <strong>{{ $e->labelRekomendasi() }}</strong></x-alert></div>
                         @endif
 
                         @if ($satuLangkah)
@@ -296,7 +311,7 @@
                                     <x-button type="submit" form="formPutuskan" variant="secondary" icon="bi-check-lg">Simpan Keputusan</x-button>
                                 @endif
                                 @if ($bisaIsi)
-                                    <x-button type="submit" :variant="$utamaNilai ? 'primary' : 'secondary'" icon="bi-send">{{ $e->diisi_pada ? 'Simpan Perubahan Nilai' : 'Kirim Nilai ke ' . $labelPemutus }}</x-button>
+                                    <x-button type="submit" :variant="$utamaNilai ? 'primary' : 'secondary'" icon="bi-send">{{ $e->diisi_pada ? 'Simpan Perubahan Penilaian' : 'Kirim Penilaian ke ' . $labelPemutus }}</x-button>
                                 @endif
                                 @if ($bisaPutuskan && ! $utamaNilai)
                                     <x-button type="submit" form="formPutuskan" icon="bi-check-lg">Simpan Keputusan</x-button>
@@ -349,6 +364,7 @@
                             @if ($e->diisi_pada)
                                 <x-timeline.item state="done" title="Penilaian" :meta="$e->diisi_pada->translatedFormat('d M Y')">
                                     Oleh {{ $e->pengisi?->name ?? '-' }}{{ $e->total_nilai !== null ? ' · total ' . $e->total_nilai . ' (' . EK::predikat($e->total_nilai) . ')' : '' }}.
+                                    @if ($e->rekomendasi) Rekomendasi: {{ $e->labelRekomendasi() }}. @endif
                                 </x-timeline.item>
                             @elseif ($selesai)
                                 <x-timeline.item state="pending" title="Penilaian">Tidak diisi; langsung diputuskan.</x-timeline.item>
@@ -367,7 +383,7 @@
                             @endif
 
                             @if ($e->keputusan === EK::TIDAK)
-                                <x-timeline.item state="stopped" title="Kontrak tidak diperpanjang">Tidak ada penandatanganan kontrak baru.</x-timeline.item>
+                                <x-timeline.item state="stopped" title="Kontrak tidak dilanjutkan">Tidak ada penandatanganan kontrak baru.</x-timeline.item>
                             @elseif ($e->keputusan && $e->ttd_jadwal)
                                 <x-timeline.item :state="$ttdLewat ? 'done' : 'active'" title="Tanda tangan kontrak" :meta="$e->ttd_jadwal->translatedFormat('d M Y')">
                                     {{ $ttdLewat ? 'Dijadwalkan' : 'Terjadwal' }} {{ $e->labelTtd() }}.
@@ -375,7 +391,7 @@
                             @elseif ($e->keputusan)
                                 <x-timeline.item state="active" title="Tanda tangan kontrak">Jadwal belum diatur.</x-timeline.item>
                             @else
-                                <x-timeline.item state="pending" title="Tanda tangan kontrak">Dijadwalkan bersama keputusan.</x-timeline.item>
+                                <x-timeline.item state="pending" title="Tanda tangan kontrak">Dijadwalkan setelah keputusan akhir.</x-timeline.item>
                             @endif
                         </x-timeline>
                     </x-card>
@@ -427,21 +443,18 @@
             }, true);
             hitung();
         }
-        // Isian keputusan: lama hanya untuk "Perpanjang"; naik gaji & jadwal TTD tidak untuk "Tidak diperpanjang".
+        // Rekomendasi & keputusan akhir: lama hanya untuk "Lanjut kontrak"; naik gaji & jadwal TTD tidak untuk "Tidak dilanjutkan".
         document.querySelectorAll('[data-isian-keputusan]').forEach((kotak) => {
             const pilih = kotak.querySelector('[data-keputusan]');
             const naik = kotak.querySelector('[data-naik]');
             const atur = () => {
-                const v = pilih.value;
+                const v = pilih ? pilih.value : '';
                 kotak.querySelectorAll('[data-jika]').forEach((el) => { el.hidden = el.dataset.jika !== v; });
-                kotak.querySelectorAll('[data-jika-bukan]').forEach((el) => { el.hidden = !v || el.dataset.jikaBukan === v; });
-                kotak.querySelectorAll('[data-wajib-bukan-tidak]').forEach((el) => { el.required = !!v && v !== 'tidak'; });
-                kotak.querySelector('[data-naik-isi]').hidden = !naik.checked;
-                kotak.querySelector('[name=keputusan_naik_gaji_nominal]').required = naik.checked && v !== 'tidak';
-                kotak.querySelector('[data-catatan-keputusan]').required = v === 'tidak';
+                kotak.querySelectorAll('[data-jika-bukan]').forEach((el) => { el.hidden = el.dataset.jikaBukan === v; });
+                if (naik) kotak.querySelector('[data-naik-isi]').hidden = !naik.checked;
             };
-            pilih.addEventListener('change', atur);
-            naik.addEventListener('change', atur);
+            pilih?.addEventListener('change', atur);
+            naik?.addEventListener('change', atur);
             atur();
         });
         // Nominal rupiah: tampil dengan titik ribuan saat diketik (server menyimpan angkanya saja).

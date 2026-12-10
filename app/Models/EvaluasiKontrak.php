@@ -7,7 +7,7 @@ use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-/** Evaluasi kontrak pegawai menjelang habis: rekomendasi atasan → keputusan Kepala SDM. */
+/** Evaluasi kontrak pegawai menjelang habis: penilaian & rekomendasi kepala bagian → keputusan akhir Kepala SDM. */
 class EvaluasiKontrak extends Model
 {
     use DicatatLog;
@@ -25,9 +25,9 @@ class EvaluasiKontrak extends Model
     public const TIDAK = 'tidak';
 
     public const PILIHAN = [
-        self::PERPANJANG => 'Perpanjang kontrak',
-        self::TETAP => 'Angkat jadi pegawai tetap',
-        self::TIDAK => 'Tidak diperpanjang',
+        self::TIDAK => 'Tidak dilanjutkan',
+        self::PERPANJANG => 'Lanjut kontrak',
+        self::TETAP => 'Pegawai tetap',
     ];
 
     /** Lama perpanjangan yang bisa dipilih (bulan) — sama dengan masa kontrak saat rekrut. */
@@ -41,7 +41,7 @@ class EvaluasiKontrak extends Model
 
     protected $fillable = [
         'data_pegawai_id', 'unit_kerja', 'status_kerja', 'tanggal_habis_kontrak', 'status',
-        'rekomendasi', 'lama_bulan', 'naik_gaji', 'naik_gaji_nominal', 'naik_gaji_keterangan', 'nilai', 'total_nilai', 'rata_nilai', 'periode_mulai', 'periode_selesai', 'catatan', 'diisi_oleh', 'diisi_pada',
+        'rekomendasi', 'lama_bulan', 'naik_gaji', 'naik_gaji_nominal', 'naik_gaji_keterangan', 'nilai', 'total_nilai', 'rata_nilai', 'periode_mulai', 'periode_selesai', 'catatan', 'kelebihan', 'kekurangan', 'diisi_oleh', 'diisi_pada',
         'keputusan', 'keputusan_lama_bulan', 'keputusan_naik_gaji', 'keputusan_naik_gaji_nominal', 'catatan_sdm', 'diputuskan_oleh', 'diputuskan_pada', 'ttd_jadwal', 'ttd_lokasi',
     ];
 
@@ -96,7 +96,7 @@ class EvaluasiKontrak extends Model
         };
     }
 
-    /** "Perpanjang kontrak 12 bulan + naik gaji Rp 300.000" / "Angkat jadi pegawai tetap" / "Tidak diperpanjang". */
+    /** "Lanjut kontrak 12 bulan" / "Pegawai tetap" / "Tidak dilanjutkan" (+ naik gaji pada keputusan lama). */
     public static function labelPilihan(?string $pilihan, ?int $lama = null, bool $naikGaji = false, ?int $nominal = null): string
     {
         return ($pilihan ? self::PILIHAN[$pilihan] ?? $pilihan : '-') . ($pilihan === self::PERPANJANG && $lama ? " {$lama} bulan" : '')
@@ -108,13 +108,16 @@ class EvaluasiKontrak extends Model
         return $n === null ? '-' : 'Rp ' . number_format($n, 0, ',', '.');
     }
 
-    /** Label rekomendasi atasan lengkap (termasuk usulan naik gaji). */
+    /** Rekomendasi penilai, mis. "Lanjut kontrak 12 bulan, direkomendasikan naik gaji Rp 300.000". */
     public function labelRekomendasi(): string
     {
-        return self::labelPilihan($this->rekomendasi, $this->lama_bulan, (bool) $this->naik_gaji, $this->naik_gaji_nominal);
+        $naik = $this->naik_gaji && $this->rekomendasi !== self::TIDAK
+            ? 'direkomendasikan naik gaji' . ($this->naik_gaji_nominal ? ' ' . self::rupiah($this->naik_gaji_nominal) : '') : null;
+
+        return implode(', ', array_filter([$this->rekomendasi ? self::labelPilihan($this->rekomendasi, $this->lama_bulan) : null, $naik])) ?: '-';
     }
 
-    /** Label keputusan Kepala SDM lengkap (termasuk naik gaji). */
+    /** Label keputusan akhir (naik gaji hanya ada pada keputusan lama). */
     public function labelKeputusan(): string
     {
         return self::labelPilihan($this->keputusan, $this->keputusan_lama_bulan, (bool) $this->keputusan_naik_gaji, $this->keputusan_naik_gaji_nominal);

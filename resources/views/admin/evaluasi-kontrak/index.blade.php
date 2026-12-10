@@ -12,7 +12,7 @@
 <main class="dashboard-content">
     <div class="container-fluid">
         <x-page-header title="Evaluasi Kontrak" eyebrow="Kepegawaian"
-            subtitle="Sebulan sebelum kontrak habis, atasan mengisi rekomendasi dan penilaian; Kepala SDM memutuskan.">
+            subtitle="Sebulan sebelum kontrak habis, kepala bagian menilai dan memberi rekomendasi; Kepala SDM memberi keputusan akhir.">
             <x-slot:actions>
                 @include('partials.tombol-ekspor', ['eksporRoute' => 'admin.evaluasi-kontrak.export', 'eksporParam' => ['tab' => $tab]])
             </x-slot:actions>
@@ -36,7 +36,7 @@
                         <th>Habis Kontrak</th>
                         <th>Status</th>
                         <th>Penilaian</th>
-                        <th>Keputusan</th>
+                        <th>Keputusan Akhir</th>
                         <th class="hr-kolom-aksi">Aksi</th>
                     </tr>
                 </x-slot:head>
@@ -71,6 +71,7 @@
                             @if ($e->total_nilai !== null)
                                 <span class="d-block">{{ \App\Models\EvaluasiKontrak::predikat($e->total_nilai) }}</span>
                                 <span class="hr-sel-sub">total {{ $e->total_nilai }} · {{ $e->pengisi?->name }}</span>
+                                @if ($e->rekomendasi)<span class="hr-sel-sub">Saran: {{ $e->labelRekomendasi() }}</span>@endif
                             @else
                                 <span class="text-muted">Belum diisi</span>
                             @endif
