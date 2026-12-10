@@ -22,7 +22,7 @@ use Illuminate\Support\Collection;
  *  telat_izin lewat toleransi tapi masih dalam batas izin telat hari itu (bawaan 60 menit)
  *  hadir      ada scan tapi jadwal belum diatur / koreksi manual "Hadir"
  *  alpa       hari kerja tanpa scan (bukan cuti/libur)
- *  cuti | libur | izin | sakit | dinas_luar | belum_scan (hari ini) | belum (tanggal mendatang)
+ *  cuti | libur | izin | izin_kuliah | sakit | sakit_surat | dinas_luar | belum_scan (hari ini) | belum (tanggal mendatang)
  * Tanda tambahan: pulang cepat, tidak scan pulang, lembur (hanya bila ada surat lembur disetujui).
  */
 class PenilaianAbsensi
@@ -36,11 +36,16 @@ class PenilaianAbsensi
         'cuti' => ['Cuti', 'text-bg-info'],
         'libur' => ['Libur', 'text-bg-light border'],
         'izin' => ['Izin', 'text-bg-info'],
-        'sakit' => ['Sakit', 'text-bg-info'],
+        'izin_kuliah' => ['Izin Kuliah', 'text-bg-info'],
+        'sakit' => ['Sakit Tanpa Surat', 'text-bg-info'],
+        'sakit_surat' => ['Sakit Bersurat', 'text-bg-info'],
         'dinas_luar' => ['Dinas Luar', 'text-bg-info'],
         'belum_scan' => ['Belum scan', 'text-bg-light border'],
         'belum' => ['Belum ada data', 'text-bg-light border text-muted'],
     ];
+
+    /** Tidak masuk dengan keterangan (kartu "Izin / Cuti"). */
+    public const STATUS_BERHALANGAN = ['cuti', 'izin', 'izin_kuliah', 'sakit', 'sakit_surat', 'dinas_luar'];
 
     /**
      * Nilai absensi beberapa pegawai pada rentang tanggal.
@@ -150,6 +155,7 @@ class PenilaianAbsensi
             'lembur_ganti_menit' => 0,
             'dikoreksi' => (bool) $a?->dikoreksi,
             'absensi' => $a,
+            'cuti' => null,
             'catatan' => $catatan,
         ];
 
@@ -160,6 +166,7 @@ class PenilaianAbsensi
             $h['status'] = $manual;
         } elseif ($cuti) {
             $h['status'] = 'cuti';
+            $h['cuti'] = $cuti;
         } elseif ($izinHarian && $hariKerja) {
             $h['status'] = $izinHarian->statusAbsensi();
             $h['catatan'][] = 'Izin tidak masuk (' . $izinHarian->keperluanLabel() . '): ' . $izinHarian->alasan;

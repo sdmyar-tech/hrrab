@@ -270,8 +270,11 @@ class AbsenAcara
             ->orderBy('id')->get()->keyBy('data_pegawai_id');
         $petaAbsensi = [
             Absensi::MANUAL_IZIN => PengumumanPeserta::STATUS_IZIN,
+            Absensi::MANUAL_IZIN_KULIAH => PengumumanPeserta::STATUS_IZIN,
             Absensi::MANUAL_SAKIT => PengumumanPeserta::STATUS_SAKIT,
+            Absensi::MANUAL_SAKIT_SURAT => PengumumanPeserta::STATUS_SAKIT,
             Absensi::MANUAL_DINAS_LUAR => PengumumanPeserta::STATUS_DINAS,
+            Absensi::MANUAL_CUTI => PengumumanPeserta::STATUS_CUTI,
         ];
         $absensi = Absensi::whereIn('data_pegawai_id', $ids)->whereIn('status_manual', array_keys($petaAbsensi))
             ->whereBetween('tanggal', [$dari, $sampai])->orderBy('tanggal')->get()->keyBy('data_pegawai_id');

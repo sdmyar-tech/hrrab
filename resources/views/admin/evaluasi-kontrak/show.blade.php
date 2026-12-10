@@ -109,7 +109,7 @@
                                 <div class="ek-kartu"><span>Hadir</span><strong>{{ $absensi['hadir_total'] ?? 0 }}/{{ $absensi['hari_kerja'] }} hari</strong></div>
                                 <div class="ek-kartu {{ ($absensi['telat'] ?? 0) > 5 ? 'waspada' : '' }}"><span>Telat</span><strong>{{ $absensi['telat'] ?? 0 }} kali</strong><small>{{ $absensi['telat_menit'] ?? 0 }} menit</small></div>
                                 <div class="ek-kartu {{ ($absensi['alpa'] ?? 0) > 0 ? 'bahaya' : '' }}"><span>Alpa</span><strong>{{ $absensi['alpa'] ?? 0 }} hari</strong></div>
-                                <div class="ek-kartu"><span>Izin / sakit</span><strong>{{ ($absensi['izin'] ?? 0) + ($absensi['sakit'] ?? 0) }} hari</strong></div>
+                                <div class="ek-kartu"><span>Izin / sakit</span><strong>{{ ($absensi['izin'] ?? 0) + ($absensi['izin_kuliah'] ?? 0) + ($absensi['sakit'] ?? 0) + ($absensi['sakit_surat'] ?? 0) }} hari</strong></div>
                             @endif
                             <div class="ek-kartu"><span>Cuti {{ now()->year }}</span><strong>{{ $cutiTahunIni }} hari</strong></div>
                             <div class="ek-kartu {{ $spKontrak->isNotEmpty() ? ($spKontrak->max('tingkat') >= 3 ? 'bahaya' : 'waspada') : '' }}"><span>SP selama kontrak</span><strong>{{ $spKontrak->count() }} kali</strong>

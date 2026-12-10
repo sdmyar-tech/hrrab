@@ -14,7 +14,13 @@ class Absensi extends Model
 
     public const MANUAL_IZIN = 'izin';
 
+    public const MANUAL_IZIN_KULIAH = 'izin_kuliah';
+
     public const MANUAL_SAKIT = 'sakit';
+
+    public const MANUAL_SAKIT_SURAT = 'sakit_surat';
+
+    public const MANUAL_CUTI = 'cuti';
 
     public const MANUAL_DINAS_LUAR = 'dinas_luar';
 
@@ -23,9 +29,12 @@ class Absensi extends Model
     public const STATUS_MANUAL = [
         self::MANUAL_HADIR => 'Hadir',
         self::MANUAL_IZIN => 'Izin',
-        self::MANUAL_SAKIT => 'Sakit',
-        self::MANUAL_DINAS_LUAR => 'Dinas Luar',
+        self::MANUAL_IZIN_KULIAH => 'Izin Kuliah',
         self::MANUAL_ALPA => 'Alpa',
+        self::MANUAL_SAKIT => 'Sakit Tanpa Surat',
+        self::MANUAL_SAKIT_SURAT => 'Sakit Bersurat',
+        self::MANUAL_CUTI => 'Cuti',
+        self::MANUAL_DINAS_LUAR => 'Dinas Luar',
     ];
 
     protected $fillable = [

@@ -58,7 +58,7 @@ class AbsensiController extends Controller
 
     public static function kCutiIzin(array $h): bool
     {
-        return in_array($h['status'], ['cuti', 'izin', 'sakit', 'dinas_luar'], true);
+        return in_array($h['status'], PenilaianAbsensi::STATUS_BERHALANGAN, true);
     }
 
     /** Perlu ditindak SDM: tidak scan pulang, lembur belum terverifikasi, pulang cepat tanpa izin. */
@@ -178,7 +178,7 @@ class AbsensiController extends Controller
         [$barisRekap, , $nilai] = $this->barisRekap($request, $user, $dari, $sampai);
         $pegawais = $barisRekap->pluck('pegawai'); // urutan ekspor = urutan yang dipilih di layar
 
-        $rekap = $barisRekap->map(fn (array $b) => EksporAbsensi::rekap($b['pegawai'], $b['r']));
+        $rekap = $barisRekap->map(fn (array $b) => EksporAbsensi::rekap($b['pegawai'], $nilai[$b['pegawai']->id] ?? []));
 
         $detail = [];
         foreach ($pegawais as $p) {

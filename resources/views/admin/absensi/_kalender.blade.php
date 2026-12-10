@@ -12,7 +12,7 @@
     $nada = fn (string $status) => match ($status) {
         'on_time', 'hadir' => 'hadir',
         'telat' => 'telat',
-        'telat_izin', 'cuti', 'izin', 'sakit', 'dinas_luar' => 'izin',
+        'telat_izin', 'cuti', 'izin', 'izin_kuliah', 'sakit', 'sakit_surat', 'dinas_luar' => 'izin',
         'alpa' => 'alpa',
         default => 'libur',
     };

@@ -6,14 +6,14 @@
     $durasi = fn ($m) => \App\Support\Absensi\PenilaianAbsensi::durasi($m);
     $r = $rekap;
     $persen = $r['hari_kerja'] ? (int) round($r['hadir_total'] / $r['hari_kerja'] * 100) : null;
-    $izinCuti = $r['cuti'] + $r['izin'] + $r['sakit'] + $r['dinas_luar'];
-    $rincianIzin = collect(['cuti' => $r['cuti'], 'izin' => $r['izin'], 'sakit' => $r['sakit'], 'dinas luar' => $r['dinas_luar']])->filter()->map(fn ($n, $k) => $n . ' ' . $k);
+    $izinCuti = array_sum(array_intersect_key($r, array_flip(\App\Support\Absensi\PenilaianAbsensi::STATUS_BERHALANGAN)));
+    $rincianIzin = collect(['cuti' => $r['cuti'], 'izin' => $r['izin'], 'izin kuliah' => $r['izin_kuliah'], 'sakit' => $r['sakit'], 'sakit bersurat' => $r['sakit_surat'], 'dinas luar' => $r['dinas_luar']])->filter()->map(fn ($n, $k) => $n . ' ' . $k);
     // Kategori tiap hari untuk saringan cepat di tabel rincian (tanpa muat ulang halaman).
     $kategoriHari = fn ($h) => implode(' ', array_filter([
         'semua',
         in_array($h['status'], ['telat', 'telat_izin'], true) ? 'telat' : null,
         $h['status'] === 'alpa' ? 'alpa' : null,
-        in_array($h['status'], ['cuti', 'izin', 'sakit', 'dinas_luar'], true) ? 'cuti' : null,
+        in_array($h['status'], \App\Support\Absensi\PenilaianAbsensi::STATUS_BERHALANGAN, true) ? 'cuti' : null,
         ($h['tanpa_scan_pulang'] || $h['lembur_status'] === 'belum' || ($h['pulang_cepat_menit'] && ! $h['pulang_cepat_izin'])) ? 'cek' : null,
         $h['lembur_status'] ? 'lembur' : null,
         $h['hari_kerja'] || $h['masuk'] ? 'kerja' : null,

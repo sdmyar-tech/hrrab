@@ -18,15 +18,15 @@
         </dl>
 
         <fieldset class="mb-4">
-            <legend class="abs-langkah-form">1. Apa yang perlu diperbaiki?</legend>
+            <legend class="abs-langkah-form">1. Tetapkan Absen</legend>
             <div class="hr-opsi-grup abs-opsi-3">
                 <label class="hr-opsi" for="km-jam">
                     <input class="form-check-input" type="radio" name="mode" value="jam" id="km-jam">
-                    <span><strong><i class="bi bi-clock" aria-hidden="true"></i>Jam masuk/pulang</strong><small>Lupa finger atau jam keliru</small></span>
+                    <span><strong><i class="bi bi-clock" aria-hidden="true"></i>Jam masuk/pulang</strong><small>Lupa finger, jam keliru, telat, pulang cepat</small></span>
                 </label>
                 <label class="hr-opsi" for="km-tidak">
                     <input class="form-check-input" type="radio" name="mode" value="tidak_masuk" id="km-tidak">
-                    <span><strong><i class="bi bi-door-closed" aria-hidden="true"></i>Tidak masuk</strong><small>Izin, sakit, dinas luar</small></span>
+                    <span><strong><i class="bi bi-door-closed" aria-hidden="true"></i>Tidak masuk</strong><small>Izin, sakit, cuti, dinas luar, alpa</small></span>
                 </label>
                 <label class="hr-opsi" for="km-lembur">
                     <input class="form-check-input" type="radio" name="mode" value="lembur" id="km-lembur">
@@ -41,7 +41,7 @@
                 <div class="col-6"><x-input type="time" name="jam_masuk" id="k-masuk" label="Jam masuk" field-class="mb-0" /></div>
                 <div class="col-6"><x-input type="time" name="jam_keluar" id="k-keluar" label="Jam pulang" field-class="mb-0" /></div>
             </div>
-            <p class="form-text mb-0 mt-2">Isi sesuai jam sebenarnya. Status (On Time / Telat) dihitung otomatis.</p>
+            <p class="form-text mb-0 mt-2">Isi sesuai jam sebenarnya. Telat, pulang cepat, dan tidak scan pulang dihitung otomatis dari jam ini.</p>
         </div>
 
         <div class="mb-4" data-mode="tidak_masuk">
@@ -51,7 +51,7 @@
                     <button type="button" class="hr-chip" data-status="{{ $kunci }}" aria-pressed="false">{{ $label }}</button>
                 @endforeach
             </div>
-            <p class="form-text mb-0 mt-2">Cuti yang sudah disetujui otomatis tercatat — tidak perlu diisi di sini.</p>
+            <p class="form-text mb-0 mt-2">Cuti yang sudah disetujui otomatis tercatat. Cuti yang ditetapkan di sini tidak memotong saldo cuti.</p>
         </div>
 
         <div class="mb-4" data-mode="lembur">
@@ -150,7 +150,7 @@
                 if (!form.jam_masuk.value && !form.jam_keluar.value) return tahan(e, 'Isi jam masuk atau pulang', '', form.jam_masuk);
                 if (form.jam_masuk.value && form.jam_keluar.value && form.jam_keluar.value <= form.jam_masuk.value) return tahan(e, 'Jam pulang harus setelah jam masuk', '', form.jam_keluar);
             } else if (mode === 'tidak_masuk' && !form.status_manual.value) {
-                return tahan(e, 'Pilih keterangan', 'Izin, Sakit, Dinas Luar, atau Alpa.');
+                return tahan(e, 'Pilih keterangan', 'Klik salah satu pilihan tidak masuk.');
             } else if (mode === 'lembur' && !/^\d{1,2}:\d{2}$/.test(form.lembur_manual.value)) {
                 return tahan(e, 'Isi lama lembur', 'Format jam:menit, mis. 02:00.', form.lembur_manual);
             }
