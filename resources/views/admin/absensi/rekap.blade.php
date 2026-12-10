@@ -96,7 +96,7 @@
                 @forelse ($baris as ['pegawai' => $p, 'r' => $r])
                     @php
                         $pr = $persen($r['hadir_total'], $r['hari_kerja']);
-                        $rincian = ['izin' => $r['izin'], 'izin kuliah' => $r['izin_kuliah'], 'sakit' => $r['sakit'], 'sakit bersurat' => $r['sakit_surat'], 'dinas' => $r['dinas_luar']];
+                        $rincian = ['izin' => $r['izin'], 'izin kuliah' => $r['izin_kuliah'], 'sakit tanpa surat' => $r['sakit'], 'sakit bersurat' => $r['sakit_surat'], 'dinas' => $r['dinas_luar']];
                         $izin = array_sum($rincian);
                         $rincianIzin = collect($rincian)->filter()->map(fn ($n, $k) => $n . ' ' . $k);
                         $cek = $r['pulang_cepat'] + $r['tanpa_scan_pulang'];

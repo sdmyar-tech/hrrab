@@ -7,7 +7,7 @@
     $r = $rekap;
     $persen = $r['hari_kerja'] ? (int) round($r['hadir_total'] / $r['hari_kerja'] * 100) : null;
     $izinCuti = array_sum(array_intersect_key($r, array_flip(\App\Support\Absensi\PenilaianAbsensi::STATUS_BERHALANGAN)));
-    $rincianIzin = collect(['cuti' => $r['cuti'], 'izin' => $r['izin'], 'izin kuliah' => $r['izin_kuliah'], 'sakit' => $r['sakit'], 'sakit bersurat' => $r['sakit_surat'], 'dinas luar' => $r['dinas_luar']])->filter()->map(fn ($n, $k) => $n . ' ' . $k);
+    $rincianIzin = collect(['cuti' => $r['cuti'], 'izin' => $r['izin'], 'izin kuliah' => $r['izin_kuliah'], 'sakit tanpa surat' => $r['sakit'], 'sakit bersurat' => $r['sakit_surat'], 'dinas luar' => $r['dinas_luar']])->filter()->map(fn ($n, $k) => $n . ' ' . $k);
     // Kategori tiap hari untuk saringan cepat di tabel rincian (tanpa muat ulang halaman).
     $kategoriHari = fn ($h) => implode(' ', array_filter([
         'semua',

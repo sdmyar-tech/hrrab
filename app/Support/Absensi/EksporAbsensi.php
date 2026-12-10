@@ -3,13 +3,14 @@
 namespace App\Support\Absensi;
 
 use App\Models\DataPegawai;
+use App\Models\PengajuanCuti;
 
 /** Kolom ekspor absensi yang sama untuk Rekap, Harian, per Pegawai, dan Absensi Saya. */
 class EksporAbsensi
 {
     public const HEADER_REKAP = [
         'Nama', 'NIP', 'Finger ID', 'Bagian', 'Jadwal', 'Hari Kerja', 'Hadir',
-        'Telat (kali)', 'Telat (menit)', 'Izin (Tidak Masuk)', 'Izin Kuliah', 'Alpa', 'Sakit', 'Sakit Bersurat', 'Cuti', 'Dinas Luar',
+        'Telat (kali)', 'Telat (menit)', 'Izin (Tidak Masuk)', 'Izin Kuliah', 'Alpa', 'Sakit Tanpa Surat', 'Sakit Bersurat', 'Cuti', 'Dinas Luar',
         'Tidak Scan Pulang', 'Pulang Cepat', 'Keterangan (Tanggal & Keterangan)',
     ];
 
@@ -32,8 +33,9 @@ class EksporAbsensi
     }
 
     /**
-     * Tanggal yang punya keterangan: tidak masuk (termasuk Alpa), telat berizin, atau dikoreksi.
-     * Contoh: "03-11-2026: Sakit - demam". Telat & pulang cepat biasa cukup di kolom angkanya.
+     * Satu poin per tanggal yang punya keterangan: tidak masuk (termasuk Alpa), telat berizin, atau dikoreksi.
+     * Contoh: "• 03-11-2026: Sakit Tanpa Surat - demam". Cuti hanya jenisnya (tahunan / khusus), tanpa alasan.
+     * Telat & pulang cepat biasa cukup di kolom angkanya.
      */
     private static function keterangan(array $hari): string
     {
@@ -43,13 +45,17 @@ class EksporAbsensi
             if (! $h['dikoreksi'] && ! in_array($h['status'], $dicatat, true)) {
                 continue;
             }
-            // Alasan koreksi SDM didahulukan; selain itu alasan dari cuti / izin yang disetujui.
-            $label = $h['cuti'] ? $h['cuti']->jenisLabel() : $h['label']; // "Cuti Tahunan", bukan sekadar "Cuti"
-            $alasan = $h['absensi']?->alasan_koreksi ?: ($h['cuti'] ? $h['cuti']->keterangan : implode(' ', $h['catatan']));
-            $baris[] = $h['tanggal']->format('d-m-Y') . ': ' . $label . ($alasan ? ' - ' . $alasan : '');
+            if ($h['cuti']) {
+                $teks = $h['cuti']->jenis_cuti === PengajuanCuti::JENIS_BESAR ? 'Cuti Khusus' : 'Cuti Tahunan';
+            } else {
+                // Alasan koreksi SDM didahulukan; selain itu catatan dari izin yang disetujui.
+                $alasan = $h['absensi']?->alasan_koreksi ?: implode(' ', $h['catatan']);
+                $teks = $h['label'] . ($alasan ? ' - ' . preg_replace('/\s+/u', ' ', trim($alasan)) : '');
+            }
+            $baris[] = '• ' . $h['tanggal']->format('d-m-Y') . ': ' . $teks;
         }
 
-        return implode('; ', $baris);
+        return implode("\n", $baris);
     }
 
     /** Satu baris hari (hasil PenilaianAbsensi::rentang) untuk satu pegawai. */

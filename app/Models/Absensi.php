@@ -29,7 +29,7 @@ class Absensi extends Model
         self::MANUAL_IZIN => 'Izin',
         self::MANUAL_IZIN_KULIAH => 'Izin Kuliah',
         self::MANUAL_ALPA => 'Alpa',
-        self::MANUAL_SAKIT => 'Sakit',
+        self::MANUAL_SAKIT => 'Sakit Tanpa Surat',
         self::MANUAL_SAKIT_SURAT => 'Sakit Bersurat',
         self::MANUAL_DINAS_LUAR => 'Dinas Luar',
     ];

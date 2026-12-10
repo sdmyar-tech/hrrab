@@ -10,7 +10,7 @@
     $opsiTetapkan = ['' => ['Jam masuk / pulang', 'Lupa finger atau jam di mesin keliru', 'bi-clock']];
     $penjelasan = [
         \App\Models\Absensi::MANUAL_IZIN_KULIAH => ['Tidak masuk karena kuliah', 'bi-mortarboard'],
-        \App\Models\Absensi::MANUAL_SAKIT => ['Tanpa surat dokter', 'bi-thermometer-half'],
+        \App\Models\Absensi::MANUAL_SAKIT => ['Tidak masuk karena sakit', 'bi-thermometer-half'],
         \App\Models\Absensi::MANUAL_SAKIT_SURAT => ['Ada surat dokter', 'bi-file-earmark-medical'],
         \App\Models\Absensi::MANUAL_DINAS_LUAR => ['Tugas di luar kantor', 'bi-briefcase'],
     ];

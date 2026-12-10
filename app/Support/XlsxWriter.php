@@ -7,7 +7,7 @@ use ZipArchive;
 
 /**
  * Penulis file .xlsx minimal (Office Open XML) tanpa dependensi.
- * Tiap sheet: header berwarna, baris judul dibekukan, AutoFilter aktif, lebar kolom otomatis.
+ * Tiap sheet: header berwarna, baris judul dibekukan, AutoFilter aktif, lebar kolom otomatis; teks multi-baris (\n) dibungkus.
  * Semua sel ditulis sebagai teks agar NIK/NIP/No. HP tidak kehilangan angka 0 di depan.
  */
 class XlsxWriter
@@ -61,7 +61,7 @@ class XlsxWriter
             $baris++;
             $nilai = array_values(is_array($row) ? $row : (array) $row);
             foreach ($nilai as $k => $v) {
-                $lebar[$k] = max($lebar[$k] ?? 0, min(mb_strlen((string) $v), 60));
+                $lebar[$k] = max($lebar[$k] ?? 0, min(max(array_map('mb_strlen', explode("\n", (string) $v))), 60));
             }
             $isi .= self::baris($baris, $nilai, 0);
         }
@@ -86,13 +86,22 @@ class XlsxWriter
     private static function baris(int $nomor, array $nilai, int $gaya): string
     {
         $sel = '';
+        $tinggi = 1; // jumlah baris teks tertinggi pada baris ini
         foreach (array_values($nilai) as $k => $v) {
             $teks = self::bersihkan($v);
-            $sel .= '<c r="' . self::hurufKolom($k) . $nomor . '" t="inlineStr" s="' . $gaya . '"><is><t xml:space="preserve">'
+            $gayaSel = $gaya;
+            if (str_contains($teks, "\n")) {
+                $gayaSel = 2;
+                // Baris yang lebih panjang dari lebar kolom maksimum (60) ikut terlipat.
+                $tinggi = max($tinggi, array_sum(array_map(fn ($b) => max(1, (int) ceil(mb_strlen($b) / 60)), explode("\n", $teks))));
+            }
+            $sel .= '<c r="' . self::hurufKolom($k) . $nomor . '" t="inlineStr" s="' . $gayaSel . '"><is><t xml:space="preserve">'
                 . htmlspecialchars($teks, ENT_XML1 | ENT_QUOTES, 'UTF-8') . '</t></is></c>';
         }
+        // Tinggi baris diisi sendiri agar semua poin terlihat di aplikasi mana pun (maksimum Excel 409).
+        $atribut = $tinggi > 1 ? ' ht="' . min(409, $tinggi * 15 + 3) . '" customHeight="1"' : '';
 
-        return '<row r="' . $nomor . '">' . $sel . '</row>';
+        return '<row r="' . $nomor . '"' . $atribut . '>' . $sel . '</row>';
     }
 
     private static function bersihkan(mixed $v): string
@@ -196,7 +205,7 @@ class XlsxWriter
             . '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' . $rel . '</Relationships>';
     }
 
-    /** Gaya 0 = isi (border tipis), gaya 1 = header (maroon, teks putih tebal). */
+    /** Gaya 0 = isi (border tipis), gaya 1 = header (maroon, teks putih tebal), gaya 2 = isi multi-baris (dibungkus). */
     private static function styles(): string
     {
         return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
@@ -208,9 +217,10 @@ class XlsxWriter
             . '<border><left style="thin"><color rgb="FFD9D9D9"/></left><right style="thin"><color rgb="FFD9D9D9"/></right>'
             . '<top style="thin"><color rgb="FFD9D9D9"/></top><bottom style="thin"><color rgb="FFD9D9D9"/></bottom><diagonal/></border></borders>'
             . '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>'
-            . '<cellXfs count="2">'
+            . '<cellXfs count="3">'
             . '<xf numFmtId="49" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1"><alignment vertical="top" wrapText="0"/></xf>'
             . '<xf numFmtId="49" fontId="1" fillId="2" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1"><alignment vertical="center"/></xf>'
+            . '<xf numFmtId="49" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf>'
             . '</cellXfs>'
             . '<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>'
             . '</styleSheet>';
