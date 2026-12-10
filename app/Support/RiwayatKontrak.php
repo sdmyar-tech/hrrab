@@ -195,10 +195,10 @@ class RiwayatKontrak
             return ['Evaluasi berjalan: menunggu penilaian atasan.', 'warning'];
         }
         if ($e->status === EvaluasiKontrak::STATUS_MENUNGGU_SDM) {
-            return ['Sudah dinilai (' . EvaluasiKontrak::predikat($e->total_nilai) . '); menunggu keputusan.', 'warning'];
+            return ['Sudah dinilai (' . $e->predikatNilai() . '); menunggu keputusan.', 'warning'];
         }
 
-        $nilai = $e->total_nilai !== null ? ' Nilai ' . EvaluasiKontrak::predikat($e->total_nilai) . ' (' . $e->total_nilai . ').' : '';
+        $nilai = $e->total_nilai !== null ? ' Nilai ' . $e->predikatNilai() . ' (' . $e->total_nilai . ').' : '';
 
         return match ($e->keputusan) {
             EvaluasiKontrak::PERPANJANG => ['Diperpanjang ' . $e->keputusan_lama_bulan . ' bulan' . ($e->keputusan_naik_gaji ? ', naik gaji' . ($e->keputusan_naik_gaji_nominal ? ' ' . EvaluasiKontrak::rupiah($e->keputusan_naik_gaji_nominal) : '') : '') . '.' . $nilai, 'success'],

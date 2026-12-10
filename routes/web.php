@@ -19,6 +19,7 @@ use App\Http\Controllers\Admin\LokasiKerjaController as AdminLokasiKerjaControll
 use App\Http\Controllers\Admin\LowonganController as AdminLowonganController;
 use App\Http\Controllers\Admin\PegawaiController as AdminPegawaiController;
 use App\Http\Controllers\Admin\KategoriPengumumanController;
+use App\Http\Controllers\Admin\MasterEvaluasiController;
 use App\Http\Controllers\Admin\PegawaiKeluarController;
 use App\Http\Controllers\Admin\RiwayatKontrakController;
 use App\Http\Controllers\Admin\PengajuanCutiController as AdminPengajuanCutiController;
@@ -266,6 +267,19 @@ Route::middleware(['auth', 'nocache'])->group(function () {
             Route::put('/{kategoriPengumuman}', [KategoriPengumumanController::class, 'update'])->name('update');
             Route::post('/{kategoriPengumuman}/aktif', [KategoriPengumumanController::class, 'aktif'])->name('aktif');
             Route::delete('/{kategoriPengumuman}', [KategoriPengumumanController::class, 'destroy'])->name('destroy');
+        });
+
+        Route::prefix('master-evaluasi')->name('master-evaluasi.')->middleware('can:sistem.master.manage')->group(function () {
+            Route::get('/', [MasterEvaluasiController::class, 'index'])->name('index');
+            Route::get('/export', [MasterEvaluasiController::class, 'export'])->name('export');
+            Route::post('/aspek', [MasterEvaluasiController::class, 'simpanAspek'])->name('aspek.simpan');
+            Route::put('/aspek/{aspek}', [MasterEvaluasiController::class, 'ubahAspek'])->name('aspek.ubah');
+            Route::post('/aspek/{aspek}/aktif', [MasterEvaluasiController::class, 'aktifAspek'])->name('aspek.aktif');
+            Route::delete('/aspek/{aspek}', [MasterEvaluasiController::class, 'hapusAspek'])->name('aspek.hapus');
+            Route::post('/aspek/{aspek}/butir', [MasterEvaluasiController::class, 'simpanButir'])->name('butir.simpan');
+            Route::put('/butir/{butir}', [MasterEvaluasiController::class, 'ubahButir'])->name('butir.ubah');
+            Route::post('/butir/{butir}/aktif', [MasterEvaluasiController::class, 'aktifButir'])->name('butir.aktif');
+            Route::delete('/butir/{butir}', [MasterEvaluasiController::class, 'hapusButir'])->name('butir.hapus');
         });
 
         Route::middleware('can:penugasan.manage')->group(function () {

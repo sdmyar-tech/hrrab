@@ -69,7 +69,7 @@
                         <td><x-status-badge :badge="$e->badgeClass()" dot>{{ $e->statusLabel() }}</x-status-badge></td>
                         <td>
                             @if ($e->total_nilai !== null)
-                                <span class="d-block">{{ \App\Models\EvaluasiKontrak::predikat($e->total_nilai) }}</span>
+                                <span class="d-block">{{ $e->predikatNilai() }}</span>
                                 <span class="hr-sel-sub">total {{ $e->total_nilai }} · {{ $e->pengisi?->name }}</span>
                                 @if ($e->rekomendasi)<span class="hr-sel-sub">Saran: {{ $e->labelRekomendasi() }}</span>@endif
                             @else

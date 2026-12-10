@@ -63,6 +63,7 @@
             ['Master Jabatan', 'bi-diagram-3', 'admin.jabatan.index', ['admin.jabatan.index', 'admin.jabatan.export'], $u->can('sistem.master.manage'), null],
             ['Master Lokasi Kerja', 'bi-geo-alt', 'admin.lokasi-kerja.index', 'admin.lokasi-kerja.*', $u->can('sistem.master.manage'), null],
             ['Master Kategori Pengumuman', 'bi-tags', 'admin.kategori-pengumuman.index', 'admin.kategori-pengumuman.*', $u->can('sistem.master.manage'), null],
+            ['Master Evaluasi', 'bi-ui-checks', 'admin.master-evaluasi.index', 'admin.master-evaluasi.*', $u->can('sistem.master.manage'), null],
             ['Editor Data', 'bi-database-gear', 'admin.data.index', 'admin.data.*', $u->can('sistem.editor_data'), null],
             ['Log Aktivitas', 'bi-journal-text', 'admin.log.index', 'admin.log.*', $u->can('sistem.log.view'), null],
         ]],

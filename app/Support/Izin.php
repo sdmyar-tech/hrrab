@@ -138,7 +138,7 @@ class Izin
         'Sistem' => ['bi-gear', [
             self::AKUN_MANAGE => ['Kelola akun', 'Membuat, mengubah & menghapus akun login serta centang hak aksesnya.'],
             self::ROLE_MANAGE => ['Kelola Master Role', 'Mengatur role dan permission tiap role.'],
-            self::MASTER_MANAGE => ['Kelola master data', 'Master jabatan, lokasi kerja, dan tambah/ubah/hapus unit.'],
+            self::MASTER_MANAGE => ['Kelola master data', 'Master jabatan, lokasi kerja, butir evaluasi kontrak, dan tambah/ubah/hapus unit.'],
             self::LOG_VIEW => ['Lihat log aktivitas', 'Membuka & mengekspor log aktivitas.'],
             self::EDITOR_DATA => ['Editor Data', 'Mengubah/menghapus baris data apa pun secara langsung.'],
             self::OVERRIDE => ['Mode Admin (lewati aturan)', 'Melewati batas tanggal, kuota, urutan tahap & kunci status di semua modul.'],

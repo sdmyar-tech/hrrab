@@ -8,9 +8,12 @@
     $sisa = $e->sisaHari();
     $masa = $k?->tanggal_masuk?->diff(now());
     $skala = config('penilaian_kontrak.skala');
-    $bagian = config('penilaian_kontrak.bagian');
-    $jumlahButir = count(EK::butir());
     $nilai = old('nilai', $e->nilai ?? []);
+    // Mengisi = formulir yang berlaku sekarang; membaca = butir yang dinilai saat itu.
+    $bagian = $bisaIsi || ! $e->nilai ? \App\Support\FormulirEvaluasi::aktif() : \App\Support\FormulirEvaluasi::untuk(array_keys($e->nilai));
+    $nomorTampil = \App\Support\FormulirEvaluasi::nomorTampil($bagian);
+    $jumlahButir = count($nomorTampil);
+    $rataBagian = $e->rataBagian($bagian);
     [$periodeMulai, $periodeSelesai] = $periode;
     $labelPemutus = $pemutus->isNotEmpty() && $pemutus->every->isGm() ? 'GM' : 'Kepala SDM';
     $selesai = $e->status === EK::STATUS_SELESAI;
@@ -142,7 +145,7 @@
                 </x-card>
 
                 <x-card>
-                    {{-- ===== Penilaian 50 butir ===== --}}
+                    {{-- ===== Penilaian per butir ===== --}}
                     <x-form-section id="penilaian" class="hr-bagian" title="Penilaian" icon="bi-list-check"
                         :subtitle="$bisaIsi ? 'Beri nilai 1–4 untuk setiap butir; semua butir wajib dinilai.' : ($e->diisi_pada ? 'Dinilai ' . ($e->pengisi?->name ?? '-') . ' · ' . $e->diisi_pada->translatedFormat('d M Y H:i') : 'Belum dinilai.')">
                         @if ($bisaIsi)
@@ -176,17 +179,17 @@
                                                     @endforeach
                                                 </div>
                                             @else
-                                                <span class="pk-rata-bagian">rata-rata {{ $e->rataBagian()[$b['kode']] ?? '-' }}</span>
+                                                <span class="pk-rata-bagian">rata-rata {{ $rataBagian[$b['kode']] ?? '-' }}</span>
                                             @endif
                                         </div>
                                         @foreach ($b['kelompok'] as $kel)
                                             @if ($kel['judul'])<div class="pk-kelompok">{{ $kel['judul'] }}</div>@endif
                                             @foreach ($kel['butir'] as $no => $teks)
                                                 <div class="pk-butir">
-                                                    <span class="pk-no">{{ $no }}</span>
+                                                    <span class="pk-no">{{ $nomorTampil[$no] }}</span>
                                                     <span class="pk-teks">{{ $teks }}</span>
                                                     @if ($bisaIsi)
-                                                        <div class="btn-group btn-group-sm pk-skala" role="group" aria-label="Nilai butir {{ $no }}">
+                                                        <div class="btn-group btn-group-sm pk-skala" role="group" aria-label="Nilai butir {{ $nomorTampil[$no] }}">
                                                             @foreach (array_reverse(array_keys($skala)) as $n)
                                                                 <input type="radio" class="btn-check" name="nilai[{{ $no }}]" id="n{{ $no }}-{{ $n }}" value="{{ $n }}" @checked((int) ($nilai[$no] ?? 0) === $n)>{{-- wajib dicek JS (tandai kuning) & server --}}
                                                                 <label class="btn btn-outline-secondary" for="n{{ $no }}-{{ $n }}" title="{{ $skala[$n] }}">{{ $n }}</label>
@@ -340,13 +343,13 @@
                         <section class="hr-detail-bagian" aria-labelledby="judul-hasil">
                             <h2 class="hr-detail-judul" id="judul-hasil"><i class="bi bi-calculator" aria-hidden="true"></i>Hasil Penilaian</h2>
                             <div class="ek-angka">
-                                <div class="ek-kartu"><span>Terisi</span><strong><span data-terisi>{{ count(array_filter($nilai)) }}</span>/{{ $jumlahButir }}</strong></div>
-                                <div class="ek-kartu"><span>Total nilai</span><strong data-total>{{ $e->total_nilai ?? array_sum($nilai) }}</strong><small data-predikat>{{ $e->total_nilai !== null ? EK::predikat($e->total_nilai) : 'maks. ' . $jumlahButir * 4 }}</small></div>
+                                <div class="ek-kartu"><span>Terisi</span><strong><span data-terisi>{{ count(array_intersect_key(array_filter($nilai), $nomorTampil)) }}</span>/{{ $jumlahButir }}</strong></div>
+                                <div class="ek-kartu"><span>Total nilai</span><strong data-total>{{ $e->total_nilai ?? array_sum($nilai) }}</strong><small data-predikat>{{ $e->total_nilai !== null ? $e->predikatNilai() : 'maks. ' . $jumlahButir * 4 }}</small></div>
                                 <div class="ek-kartu"><span>Rata-rata</span><strong data-rata>{{ $e->rata_nilai ?? '-' }}</strong><small>skala 1–4</small></div>
                             </div>
                             <div class="mt-3">
                                 <p class="form-label mb-1">Keterangan skor <span class="hr-field-opsional">(total = jumlah seluruh butir)</span></p>
-                                @foreach (EK::rentangPredikat() as [$min, $maks, $label])
+                                @foreach (EK::rentangPredikat($jumlahButir) as [$min, $maks, $label])
                                     <div class="pk-skor-baris {{ $e->total_nilai !== null && $e->total_nilai >= $min && $e->total_nilai <= $maks ? 'aktif' : '' }}" data-min="{{ $min }}" data-maks="{{ $maks }}">
                                         <span>{{ $min }} – {{ $maks }}</span><b>{{ $label }}</b>
                                     </div>
@@ -363,7 +366,7 @@
 
                             @if ($e->diisi_pada)
                                 <x-timeline.item state="done" title="Penilaian" :meta="$e->diisi_pada->translatedFormat('d M Y')">
-                                    Oleh {{ $e->pengisi?->name ?? '-' }}{{ $e->total_nilai !== null ? ' · total ' . $e->total_nilai . ' (' . EK::predikat($e->total_nilai) . ')' : '' }}.
+                                    Oleh {{ $e->pengisi?->name ?? '-' }}{{ $e->total_nilai !== null ? ' · total ' . $e->total_nilai . ' (' . $e->predikatNilai() . ')' : '' }}.
                                     @if ($e->rekomendasi) Rekomendasi: {{ $e->labelRekomendasi() }}. @endif
                                 </x-timeline.item>
                             @elseif ($selesai)
@@ -410,7 +413,7 @@
         const isi = document.getElementById('formIsi');
         if (isi) {
             // Predikat dari total nilai (rentang dari config); baru berlaku setelah semua butir dinilai.
-            const RENTANG = @json(EK::rentangPredikat());
+            const RENTANG = @json(EK::rentangPredikat($jumlahButir));
             const PREDIKAT = (total) => (RENTANG.find(([min]) => total >= min) || [])[2] || '-';
             const butir = [...isi.querySelectorAll('.pk-butir')];
             // Hasil langsung: terisi, total, rata-rata, predikat & baris keterangan skor yang berlaku.

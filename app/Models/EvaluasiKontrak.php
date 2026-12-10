@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\DicatatLog;
+use App\Support\FormulirEvaluasi;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -126,18 +127,16 @@ class EvaluasiKontrak extends Model
         return self::labelPilihan($this->keputusan, $this->keputusan_lama_bulan, (bool) $this->keputusan_naik_gaji, $this->keputusan_naik_gaji_nominal);
     }
 
-    /** Semua butir penilaian: [nomor => teks] (config/penilaian_kontrak.php). */
+    /** Butir yang berlaku sekarang: [nomor => teks] menurut Master Evaluasi. */
     public static function butir(): array
     {
-        // Gabung manual (operator +) agar nomor butir 1–50 tetap jadi kunci; flatMap/array_merge menomori ulang dari 0.
-        $semua = [];
-        foreach (config('penilaian_kontrak.bagian') as $b) {
-            foreach ($b['kelompok'] as $k) {
-                $semua += $k['butir'];
-            }
-        }
+        return FormulirEvaluasi::butir(FormulirEvaluasi::aktif());
+    }
 
-        return $semua;
+    /** Predikat evaluasi ini, dihitung dari jumlah butir yang dinilai saat itu (tidak berubah bila master diubah). */
+    public function predikatNilai(): string
+    {
+        return self::predikat($this->total_nilai, count($this->nilai ?? []) ?: null);
     }
 
     /** Rata-rata nilai 1–4 (null bila belum dinilai). */
@@ -146,13 +145,13 @@ class EvaluasiKontrak extends Model
         return $this->rata_nilai;
     }
 
-    /** Predikat dari total nilai (config penilaian_kontrak.predikat_total), mis. 151–200 = Sangat Baik. */
-    public static function predikat(?int $total): string
+    /** Predikat dari total nilai; $jumlah = banyaknya butir yang dinilai (bawaan: butir aktif). */
+    public static function predikat(?int $total, ?int $jumlah = null): string
     {
         if ($total === null) {
             return '-';
         }
-        foreach (self::rentangPredikat() as [$min, , $label]) {
+        foreach (self::rentangPredikat($jumlah) as [$min, , $label]) {
             if ($total >= $min) {
                 return $label;
             }
@@ -163,16 +162,19 @@ class EvaluasiKontrak extends Model
 
     /**
      * Rentang skor untuk keterangan: [[min, maks, predikat], ...] dari tertinggi; maks teratas = 4 × jumlah butir.
+     * Batasnya mengikuti jumlah butir (50 butir: 151–200, 101–150, 51–100, 0–50).
      *
      * @return list<array{0: int, 1: int, 2: string}>
      */
-    public static function rentangPredikat(): array
+    public static function rentangPredikat(?int $jumlah = null): array
     {
-        $batas = config('penilaian_kontrak.predikat_total');
-        krsort($batas);
-        $maks = count(self::butir()) * max(array_keys(config('penilaian_kontrak.skala')));
+        $maksimal = ($jumlah ?? count(self::butir())) * max(array_keys(config('penilaian_kontrak.skala')));
+        $porsi = config('penilaian_kontrak.predikat_porsi');
+        krsort($porsi);
         $rentang = [];
-        foreach ($batas as $min => $label) {
+        $maks = $maksimal;
+        foreach ($porsi as $persen => $label) {
+            $min = $persen ? intdiv($maksimal * $persen, 100) + 1 : 0;
             $rentang[] = [$min, $maks, $label];
             $maks = $min - 1;
         }
@@ -180,12 +182,12 @@ class EvaluasiKontrak extends Model
         return $rentang;
     }
 
-    /** Rata-rata per bagian (A, B, …) untuk ringkasan. @return array<string, float|null> */
-    public function rataBagian(): array
+    /** Rata-rata per aspek (A, B, …) untuk ringkasan. @return array<string, float|null> */
+    public function rataBagian(?array $formulir = null): array
     {
         $nilai = $this->nilai ?? [];
 
-        return collect(config('penilaian_kontrak.bagian'))->mapWithKeys(function ($b) use ($nilai) {
+        return collect($formulir ?? FormulirEvaluasi::untuk(array_keys($nilai)))->mapWithKeys(function ($b) use ($nilai) {
             $isi = collect($b['kelompok'])->flatMap(fn ($k) => array_keys($k['butir']))->map(fn ($no) => $nilai[$no] ?? null)->filter();
 
             return [$b['kode'] => $isi->isEmpty() ? null : round($isi->avg(), 2)];

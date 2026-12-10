@@ -12,12 +12,14 @@ use App\Support\EvaluasiKontrakAlur;
 use App\Support\ExcelExporter;
 use App\Support\FilterDaftar;
 use App\Support\FilterTanggal;
+use App\Support\FormulirEvaluasi;
 use App\Support\Notifikasi;
 use App\Support\RiwayatKontrak;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
@@ -59,21 +61,26 @@ class EvaluasiKontrakController extends Controller
 
         [$daftar, $tab] = $this->daftar($request, $user);
         $daftar->load('pemutus');
-        $butir = array_keys(EvaluasiKontrak::butir());
-        $bagian = array_column(config('penilaian_kontrak.bagian'), 'kode');
+        // Kolom nilai = butir aktif + butir lama yang masih punya nilai di daftar ini.
+        $formulir = FormulirEvaluasi::untuk(array_merge(
+            array_keys(EvaluasiKontrak::butir()),
+            $daftar->flatMap(fn (EvaluasiKontrak $e) => array_keys($e->nilai ?? []))->all(),
+        ));
+        $butir = FormulirEvaluasi::butir($formulir);
+        $bagian = array_column($formulir, 'kode');
 
         $nomor = $this->nomorKontrak();
         $ringkas = $daftar->map(fn (EvaluasiKontrak $e) => [
             $e->dataPegawai?->nama_lengkap, $e->dataPegawai?->nip, $e->unit_kerja, $e->status_kerja,
             'Ke-' . ($nomor[$e->id] ?? 1), $e->tanggal_habis_kontrak->format('d-m-Y'), $e->sisaHari(), $e->statusLabel(),
-            $e->pengisi?->name, $e->diisi_pada?->format('d-m-Y H:i'), $e->total_nilai, $e->rataNilai(), EvaluasiKontrak::predikat($e->total_nilai),
+            $e->pengisi?->name, $e->diisi_pada?->format('d-m-Y H:i'), $e->total_nilai, $e->rataNilai(), $e->predikatNilai(),
             $e->kelebihan, $e->kekurangan, $e->rekomendasi || $e->naik_gaji ? $e->labelRekomendasi() : null, $e->catatan,
             $e->keputusan ? $e->labelKeputusan() : null, $e->pemutus?->name, $e->diputuskan_pada?->format('d-m-Y H:i'), $e->catatan_sdm, $e->labelTtd(),
         ]);
         $nilai = $daftar->filter(fn (EvaluasiKontrak $e) => $e->nilai)->map(fn (EvaluasiKontrak $e) => [
             $e->dataPegawai?->nama_lengkap, $e->unit_kerja, $e->total_nilai,
-            ...array_values($e->rataBagian()),
-            ...array_map(fn ($no) => $e->nilai[$no] ?? null, $butir),
+            ...array_values($e->rataBagian($formulir)),
+            ...array_map(fn ($no) => $e->nilai[$no] ?? null, array_keys($butir)),
         ]);
 
         return ExcelExporter::downloadMultiSheet(ExcelExporter::namaFile('evaluasi-kontrak-' . $tab), [
@@ -82,7 +89,7 @@ class EvaluasiKontrakController extends Controller
                 'Predikat', 'Kelebihan Pegawai', 'Kekurangan Pegawai', 'Rekomendasi Penilai', 'Catatan Penilai', 'Keputusan Akhir', 'Diputuskan Oleh', 'Diputuskan Pada', 'Catatan SDM', 'Jadwal TTD',
             ], 'rows' => $ringkas],
             ['name' => 'Nilai per Butir', 'headers' => [
-                'Pegawai', 'Bagian', 'Total', ...array_map(fn ($k) => "Rata {$k}", $bagian), ...array_map(fn ($no) => "Butir {$no}", $butir),
+                'Pegawai', 'Bagian', 'Total', ...array_map(fn ($k) => "Rata {$k}", $bagian), ...array_map(fn ($teks, $i) => ($i + 1) . '. ' . Str::limit($teks, 40), array_values($butir), range(0, max(count($butir) - 1, 0))),
             ], 'rows' => $nilai],
         ]);
     }
@@ -189,7 +196,7 @@ class EvaluasiKontrakController extends Controller
         ]);
     }
 
-    /** Penilai memberi nilai 50 butir, kelebihan, kekurangan & rekomendasi. Bila sekaligus pemutus, keputusan akhir ikut diisi. */
+    /** Penilai memberi nilai tiap butir, kelebihan, kekurangan & rekomendasi. Bila sekaligus pemutus, keputusan akhir ikut diisi. */
     public function isi(Request $request, EvaluasiKontrak $evaluasiKontrak): RedirectResponse
     {
         $user = $this->pengguna();
@@ -237,6 +244,8 @@ class EvaluasiKontrakController extends Controller
         $nilai = collect($data['nilai'])->only(array_keys($butir))->map(fn ($n) => (int) $n);
         $kosong = array_diff(array_keys($butir), $nilai->keys()->all());
         if ($kosong) {
+            $nomor = FormulirEvaluasi::nomorTampil(FormulirEvaluasi::aktif());
+            $kosong = array_map(fn ($no) => $nomor[$no] ?? $no, $kosong);
             throw ValidationException::withMessages(['nilai' => 'Masih ada ' . count($kosong) . ' butir belum dinilai (no. ' . implode(', ', array_slice($kosong, 0, 10)) . (count($kosong) > 10 ? ', …' : '') . ').']);
         }
         $keputusan = $satuLangkah ? $this->validasiKeputusan($request) : null;

@@ -1,15 +1,16 @@
 <?php
 
 /*
- * Formulir penilaian evaluasi kontrak (diisi atasan). Nomor butir 1–50 menjadi kunci nilai yang disimpan,
- * jadi JANGAN mengubah nomor butir yang sudah dipakai; menambah butir baru cukup dengan nomor berikutnya.
+ * Formulir penilaian evaluasi kontrak. Aspek & butir sekarang diatur di halaman Master Evaluasi;
+ * daftar "bagian" di bawah hanya isi awal tabelnya (dan cadangan sebelum migrasi dijalankan).
+ * Skala & porsi predikat tetap diatur di sini.
  */
 return [
     'skala' => [4 => 'Sangat Baik', 3 => 'Baik', 2 => 'Sedang', 1 => 'Kurang'],
 
-    // Keterangan skor dari TOTAL NILAI (jumlah seluruh butir): batas bawah => predikat.
-    // 151–200 Sangat Baik · 101–150 Baik · 51–100 Sedang · 0–50 Kurang.
-    'predikat_total' => [151 => 'Sangat Baik', 101 => 'Baik', 51 => 'Sedang', 0 => 'Kurang'],
+    // Keterangan skor dari TOTAL NILAI: di atas sekian persen skor maksimal => predikat.
+    // Untuk 50 butir: 151–200 Sangat Baik · 101–150 Baik · 51–100 Sedang · 0–50 Kurang.
+    'predikat_porsi' => [75 => 'Sangat Baik', 50 => 'Baik', 25 => 'Sedang', 0 => 'Kurang'],
 
     'bagian' => [
         ['kode' => 'A', 'judul' => 'RAB Value', 'kelompok' => [
