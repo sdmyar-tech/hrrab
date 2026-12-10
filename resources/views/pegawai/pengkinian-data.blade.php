@@ -92,7 +92,7 @@
         <x-page-header :title="$modeUbah ? 'Ubah Data Pribadi' : 'Pengkinian Data'" eyebrow="Data Saya"
             :subtitle="$modeUbah
                 ? 'Perbarui data pribadi, kontak darurat, BPJS, dan dokumen Anda. Data kepegawaian (jabatan, bagian, lokasi) diubah lewat Admin SDM.'
-                : 'Lengkapi data yang masih kosong. Data yang sudah terisi bisa diubah lewat Ubah Data Pribadi.'"
+                : 'Lengkapi data yang masih kosong. Boleh diangsur: isi yang sudah ada dulu, simpan, lalu lanjutkan kapan saja.'"
             :back="route('pegawai.data-pegawai')" back-label="Data Pegawai">
             @unless ($modeUbah)
                 <x-slot:actions>
@@ -142,7 +142,7 @@
             <x-stepper id="langkahPengkinian" :steps="$langkah" class="mb-3" />
 
             <form action="{{ route('pegawai.pengkinian-data.store') }}" method="POST" enctype="multipart/form-data"
-                data-confirm="{{ $modeUbah ? 'Simpan perubahan data pribadi ini?' : 'Simpan pengkinian data ini?' }}" id="formPengkinian" class="d-grid gap-3">
+                data-confirm="{{ $modeUbah ? 'Simpan perubahan data pribadi ini?' : 'Simpan isian Anda? Yang belum diisi bisa dilengkapi nanti.' }}" id="formPengkinian" class="d-grid gap-3">
                 @csrf
                 @if ($modeUbah)<input type="hidden" name="mode" value="ubah">@endif
 
@@ -156,6 +156,8 @@
                                     $galat = $errors->first($nama);
                                     $invalid = $galat ? 'is-invalid' : '';
                                     $pakaiLainnya = ($field['lainnya'] ?? false) && filled($nilai) && ! in_array($nilai, $field['options'], true);
+                                    // Browser hanya mewajibkan yang sudah terisi (tidak boleh dikosongkan); sisanya boleh diangsur.
+                                    $harus = $field['required'] && ! $kosong($field['value']);
                                 @endphp
                                 <div class="col-md-{{ $field['lebar'] ?? 6 }}">
                                     <div class="hr-field">
@@ -165,11 +167,11 @@
 
                                         @switch($field['type'])
                                             @case('textarea')
-                                                <textarea name="{{ $nama }}" id="f-{{ $nama }}" rows="2" class="form-control {{ $invalid }}" placeholder="{{ $field['placeholder'] ?? '' }}" @required($field['required'])>{{ $nilai }}</textarea>
+                                                <textarea name="{{ $nama }}" id="f-{{ $nama }}" rows="2" class="form-control {{ $invalid }}" placeholder="{{ $field['placeholder'] ?? '' }}" @required($harus)>{{ $nilai }}</textarea>
                                                 @break
 
                                             @case('select')
-                                                <select name="{{ $nama }}" id="f-{{ $nama }}" class="form-select {{ $invalid }}" @required($field['required'])
+                                                <select name="{{ $nama }}" id="f-{{ $nama }}" class="form-select {{ $invalid }}" @required($harus)
                                                     @if ($field['lainnya'] ?? false) data-lainnya="#f-{{ $nama }}-lainnya" @endif
                                                     @foreach ($field['attrs'] ?? [] as $atribut => $isi) {{ $atribut }}="{{ $isi }}" @endforeach>
                                                     <option value="">Pilih {{ mb_strtolower($field['label']) }}</option>
@@ -186,13 +188,13 @@
                                                 @break
 
                                             @case('file')
-                                                <input type="file" name="{{ $nama }}" id="f-{{ $nama }}" class="form-control {{ $invalid }}" accept="{{ $field['accept'] }}" @required($field['required'])
+                                                <input type="file" name="{{ $nama }}" id="f-{{ $nama }}" class="form-control {{ $invalid }}" accept="{{ $field['accept'] }}"
                                                     @if ($field['ada'] ?? false) data-ada-berkas="1" @endif>
                                                 @break
 
                                             @default
                                                 <input type="{{ $field['type'] }}" name="{{ $nama }}" id="f-{{ $nama }}" class="form-control {{ $invalid }}"
-                                                    value="{{ $nilai }}" placeholder="{{ $field['placeholder'] ?? '' }}" {!! $field['attr'] ?? '' !!} @required($field['required'])>
+                                                    value="{{ $nilai }}" placeholder="{{ $field['placeholder'] ?? '' }}" {!! $field['attr'] ?? '' !!} @required($harus)>
                                         @endswitch
 
                                         @if ($galat)
@@ -216,6 +218,7 @@
                 <div class="hr-bilah-aksi">
                     <x-button variant="secondary" icon="bi-arrow-left" data-langkah-kembali hidden>Kembali</x-button>
                     <x-button :href="route(Auth::user()->dashboardRoute())" variant="ghost" data-langkah-batal>Batal</x-button>
+                    <x-button type="submit" variant="outline" icon="bi-save" data-langkah-simpan-dulu hidden>{{ $modeUbah ? 'Simpan' : 'Simpan Sementara' }}</x-button>
                     <x-button icon-right="bi-arrow-right" data-langkah-lanjut hidden>Lanjut</x-button>
                     <x-button type="submit" icon="bi-check-lg" data-langkah-simpan>Simpan Data</x-button>
                 </div>
@@ -247,6 +250,7 @@
         const tLanjut = form.querySelector('[data-langkah-lanjut]');
         const tSimpan = form.querySelector('[data-langkah-simpan]');
         const tBatal = form.querySelector('[data-langkah-batal]');
+        const tDulu = form.querySelector('[data-langkah-simpan-dulu]');
         const ringkasan = form.querySelector('[data-ringkasan]');
         // Mulai dari langkah yang memuat galat server (bila ada).
         let kini = Math.max(0, langkah.findIndex((s) => s.querySelector('.is-invalid')));
@@ -292,6 +296,7 @@
             tBatal.hidden = i !== 0;
             tLanjut.hidden = akhir;
             tSimpan.hidden = !akhir;
+            tDulu.hidden = akhir;
             if (akhir) bangunRingkasan();
             window.hrStepper('langkahPengkinian', i);
             document.getElementById('langkahPengkinian').scrollIntoView({ block: 'nearest', behavior: 'smooth' });

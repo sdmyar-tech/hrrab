@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Pegawai;
 use App\Http\Controllers\Controller;
 use App\Models\DataPegawai;
 use App\Models\User;
+use App\Support\KelengkapanData;
 use App\Support\PenugasanService;
 use App\Support\PesanGalat;
 use Illuminate\Http\RedirectResponse;
@@ -102,6 +103,11 @@ class ProfilController extends Controller
             }
         }
 
+        // Boleh diangsur: isian yang masih kosong dan tidak diisi dilewati. Yang sudah terisi tidak bisa dikosongkan.
+        $this->lewatiYangBelumDiisi($request, $user->dataPegawai);
+        // Baris kepegawaian baru hanya bisa dibuat bila Jabatan & Bagian ada (kolom wajib di database).
+        $penempatanBaru = ! $user->dataPegawai?->kepegawaian && $request->anyFilled(['jabatan', 'unit_kerja', 'lokasi_kerja', 'tanggal_masuk']);
+
         $validated = $request->validate([
             'nama_lengkap' => ['sometimes', 'required', 'string', 'max:255'],
             'nik' => ['sometimes', 'required', 'string', 'size:16'],
@@ -120,8 +126,8 @@ class ProfilController extends Controller
             'nama_ibu_kandung' => ['sometimes', 'required', 'string', 'max:255'],
             'pendidikan_terakhir' => ['sometimes', 'required', 'string', 'max:100'],
 
-            'jabatan' => ['sometimes', 'required', 'string', 'max:255', 'not_in:Lainnya'],
-            'unit_kerja' => ['sometimes', 'required', 'string', 'max:255'],
+            'jabatan' => [$penempatanBaru ? 'required' : 'sometimes', 'required', 'string', 'max:255', 'not_in:Lainnya'],
+            'unit_kerja' => [$penempatanBaru ? 'required' : 'sometimes', 'required', 'string', 'max:255'],
             'lokasi_kerja' => ['sometimes', 'required', 'string', 'max:255'],
             'tanggal_masuk' => ['sometimes', 'required', 'date'],
 
@@ -144,7 +150,15 @@ class ProfilController extends Controller
             'tanggal_lahir.before' => 'Tanggal lahir tidak boleh hari ini atau masa depan.',
             'jabatan.not_in' => 'Tuliskan jabatan Anda pada kolom "Jabatan lainnya".',
             'hubungan_kerabat.not_in' => 'Tuliskan hubungan dengan kerabat pada kolom "Hubungan lainnya".',
-        ]);
+        ] + ($penempatanBaru ? [
+            'jabatan.required' => 'Isi Jabatan dan Bagian sekaligus.',
+            'unit_kerja.required' => 'Isi Jabatan dan Bagian sekaligus.',
+        ] : []));
+
+        $adaIsian = collect($validated)->contains(fn ($v) => filled($v)) || collect($this->dokumenFields)->contains(fn ($f) => $request->hasFile($f));
+        if (! $modeUbah && ! $adaIsian) {
+            return back()->with('info', 'Belum ada isian yang disimpan. Isi minimal satu data, lalu simpan.');
+        }
 
         try {
             DB::transaction(function () use ($request, $validated, $user) {
@@ -166,7 +180,8 @@ class ProfilController extends Controller
 
                 if (! $pegawai) {
                     $biodata['email'] = $user->email;
-                    $biodata['nip'] = $user->nip ?? '-';
+                    $biodata['nip'] = $user->nip;
+                    $biodata['nama_lengkap'] ??= $user->name;
 
                     $pegawai = DataPegawai::create($biodata);
 
@@ -256,9 +271,32 @@ class ProfilController extends Controller
                 ->with('success', 'Selamat! Data Anda sudah lengkap. Terima kasih.');
         }
 
+        $sisa = count(KelengkapanData::kurang($user->dataPegawai));
+
         return redirect()
             ->route('pegawai.pengkinian-data')
-            ->with('success', 'Data berhasil disimpan. Silakan lengkapi field yang masih kosong.');
+            ->with('success', "Data tersimpan. Masih {$sisa} isian wajib yang kosong; bisa dilanjutkan kapan saja.");
+    }
+
+    /** Buang isian kosong yang di database juga masih kosong, agar penyimpanan sebagian tidak ditolak. */
+    private function lewatiYangBelumDiisi(Request $request, ?DataPegawai $p): void
+    {
+        $sumber = [
+            [$p, $this->requiredFields],
+            [$p?->kepegawaian, ['jabatan', 'unit_kerja', 'lokasi_kerja', 'tanggal_masuk']],
+            [$p?->kontakDarurat, ['no_hp_kerabat', 'nama_kerabat', 'hubungan_kerabat']],
+        ];
+        foreach ($sumber as [$model, $kolom]) {
+            foreach ($kolom as $f) {
+                if ($request->has($f) && blank($request->input($f)) && blank($model?->{$f})) {
+                    $request->request->remove($f);
+                }
+            }
+        }
+        // Kolom angka tidak boleh kosong di database: dikosongkan = tidak diubah.
+        if (blank($request->input('jumlah_tanggungan'))) {
+            $request->request->remove('jumlah_tanggungan');
+        }
     }
 
     private function isDataLengkap($user): bool
