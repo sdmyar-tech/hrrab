@@ -45,7 +45,7 @@ class EditorData
         $lamaranRelasi = ['lamaran.dataPelamar' => 'nama_lengkap', 'lamaran.dataPegawai' => 'nama_lengkap'];
         $lamaranWith = ['lamaran.dataPelamar:id,nama_lengkap', 'lamaran.dataPegawai:id,nama_lengkap'];
 
-        return [
+        $daftar = [
             // ---------------- Rekrutmen
             'lamaran' => ['grup' => 'Rekrutmen', 'label' => 'Lamaran', 'ikon' => 'bi-inbox', 'model' => Models\Lamaran::class,
                 'with' => ['dataPelamar:id,nama_lengkap', 'dataPegawai:id,nama_lengkap', 'lowongan:id,judul'],
@@ -124,6 +124,19 @@ class EditorData
             'jadwal_kerja' => ['grup' => 'Absensi', 'label' => 'Jam Kerja Pegawai', 'ikon' => 'bi-alarm', 'model' => Models\JadwalKerjaPegawai::class,
                 'with' => ['dataPegawai:id,nama_lengkap'], 'judul' => $pegawai, 'kolom' => ['jam_masuk', 'jam_pulang', 'toleransi_menit'], 'cari' => [], 'relasi' => ['dataPegawai' => 'nama_lengkap']],
 
+            // ---------------- Evaluasi kontrak
+            'evaluasi_kontrak' => ['grup' => 'Evaluasi', 'label' => 'Evaluasi Kontrak', 'ikon' => 'bi-clipboard-check', 'model' => Models\EvaluasiKontrak::class,
+                'with' => ['dataPegawai:id,nama_lengkap'], 'judul' => fn ($m) => $pegawai($m) . ' — habis kontrak ' . $m->tanggal_habis_kontrak?->format('d-m-Y'),
+                'kolom' => ['tanggal_habis_kontrak', 'status', 'total_nilai', 'keputusan'], 'cari' => ['unit_kerja', 'status', 'rekomendasi', 'keputusan'], 'relasi' => ['dataPegawai' => 'nama_lengkap'],
+                'tautan' => fn ($m) => self::rute('admin.evaluasi-kontrak.show', $m)],
+            'aspek_evaluasi' => ['grup' => 'Evaluasi', 'label' => 'Master Evaluasi: Aspek', 'ikon' => 'bi-ui-checks', 'model' => Models\AspekEvaluasi::class,
+                'judul' => fn ($m) => $m->kode . '. ' . $m->judul, 'kolom' => ['urutan', 'aktif'], 'cari' => ['kode', 'judul'],
+                'tautan' => fn () => self::rute('admin.master-evaluasi.index', [])],
+            'butir_evaluasi' => ['grup' => 'Evaluasi', 'label' => 'Master Evaluasi: Butir', 'ikon' => 'bi-list-check', 'model' => Models\ButirEvaluasi::class,
+                'with' => ['aspek:id,kode,judul'], 'judul' => fn ($m) => ($m->aspek?->kode ?? '-') . ' — ' . Str::limit($m->teks, 60),
+                'kolom' => ['nomor', 'kelompok', 'urutan', 'aktif'], 'cari' => ['teks', 'kelompok'], 'relasi' => ['aspek' => 'judul'],
+                'tautan' => fn () => self::rute('admin.master-evaluasi.index', [])],
+
             // ---------------- Informasi
             'pengumuman' => ['grup' => 'Informasi', 'label' => 'Pengumuman', 'ikon' => 'bi-megaphone', 'model' => Models\Pengumuman::class,
                 'judul' => fn ($m) => $m->judul, 'kolom' => ['kategori', 'tanggal', 'absen_aktif'], 'cari' => ['judul', 'isi', 'lokasi'],
@@ -150,6 +163,13 @@ class EditorData
             'unit_organisasi' => ['grup' => 'Kepegawaian', 'label' => 'Master Unit', 'ikon' => 'bi-grid-3x3-gap', 'model' => Models\UnitOrganisasi::class,
                 'judul' => fn ($m) => $m->nama, 'kolom' => ['urutan', 'updated_at'], 'cari' => ['nama', 'keterangan']],
         ];
+
+        // Tabel Master Evaluasi baru ada setelah migrasinya dijalankan.
+        if (! FormulirEvaluasi::tersedia()) {
+            unset($daftar['aspek_evaluasi'], $daftar['butir_evaluasi']);
+        }
+
+        return $daftar;
     }
 
     /** @return array<string, mixed> */
@@ -244,6 +264,7 @@ class EditorData
             'absensi_import_id' => ['absensi_imports', 'nama_file'],
             'lamaran_id' => ['lamarans', null],
             'role_id' => ['roles', 'nama'],
+            'aspek_evaluasi_id' => ['aspek_evaluasis', 'judul'],
         ];
         $keUser = str_ends_with($nama, '_oleh') || str_ends_with($nama, '_by') || str_ends_with($nama, '_user_id')
             || in_array($nama, ['user_id', 'interviewer_id', 'pengawas_id', 'kepala_id', 'notifiable_id'], true);
@@ -281,6 +302,10 @@ class EditorData
             }
 
             return $pilihan->all();
+        }
+
+        if ($model instanceof Models\EvaluasiKontrak && in_array($kolom, ['rekomendasi', 'keputusan'], true)) {
+            return Models\EvaluasiKontrak::PILIHAN;
         }
 
         $awalan = [

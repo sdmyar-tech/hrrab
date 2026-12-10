@@ -65,6 +65,18 @@ class EvaluasiKontrak extends Model
         'periode_selesai' => 'date',
     ];
 
+    protected static function booted(): void
+    {
+        // Nilai yang diubah langsung (Editor Data) ikut menghitung ulang total & rata-rata, kecuali keduanya diisi sendiri.
+        static::saving(function (self $e) {
+            if ($e->isDirty('nilai') && ! $e->isDirty(['total_nilai', 'rata_nilai'])) {
+                $nilai = collect($e->nilai ?? []);
+                $e->total_nilai = $nilai->isEmpty() ? null : (int) $nilai->sum();
+                $e->rata_nilai = $nilai->isEmpty() ? null : round($nilai->avg(), 2);
+            }
+        });
+    }
+
     public function dataPegawai(): BelongsTo
     {
         return $this->belongsTo(DataPegawai::class);
