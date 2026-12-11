@@ -33,10 +33,10 @@ class Unit extends Model
     protected static function booted(): void
     {
         $lupakan = function () {
-            Cache::forget(self::CACHE_KEY);
-            Cache::forget(self::CACHE_UNIT_ORG);
-            Cache::forget(Jabatan::CACHE_PER_UNIT);
-            Cache::forget(Jabatan::CACHE_LOKASI);
+            Cache::store('array')->forget(self::CACHE_KEY);
+            Cache::store('array')->forget(self::CACHE_UNIT_ORG);
+            Cache::store('array')->forget(Jabatan::CACHE_PER_UNIT);
+            Cache::store('array')->forget(Jabatan::CACHE_LOKASI);
         };
         static::saved($lupakan);
         static::deleted($lupakan);
@@ -64,7 +64,7 @@ class Unit extends Model
             return [];
         }
 
-        return Cache::rememberForever(self::CACHE_UNIT_ORG, fn () => DB::table('units')
+        return Cache::store('array')->rememberForever(self::CACHE_UNIT_ORG, fn () => DB::table('units')
             ->join('unit_organisasis', 'unit_organisasis.id', '=', 'units.unit_organisasi_id')
             // Alias wajib: kedua tabel punya kolom "nama".
             ->get(['units.nama as bagian', 'unit_organisasis.nama as unit'])->pluck('unit', 'bagian')->all());
@@ -76,7 +76,12 @@ class Unit extends Model
         return self::unitOrganisasiPerBagian()[(string) $bagian] ?? null;
     }
 
-    /** @return list<string> nama unit, berurutan (fallback ke config bila tabel belum ada) */
+    /**
+     * Daftar master (di sini & model master lain) hanya diingat selama satu permintaan (cache "array"), supaya
+     * perubahan langsung di database (mis. lewat phpMyAdmin) ikut tampil.
+     *
+     * @return list<string> nama unit, berurutan (fallback ke config bila tabel belum ada)
+     */
     public static function daftar(): array
     {
         static $tabelAda = null;
@@ -86,7 +91,7 @@ class Unit extends Model
             return config('kepegawaian.unit_kerja', []);
         }
 
-        return Cache::rememberForever(self::CACHE_KEY, fn () => self::orderBy('urutan')->orderBy('nama')->pluck('nama')->all());
+        return Cache::store('array')->rememberForever(self::CACHE_KEY, fn () => self::orderBy('urutan')->orderBy('nama')->pluck('nama')->all());
     }
 
     /**

@@ -6,6 +6,7 @@ use App\Models\HariLibur;
 use App\Models\IzinAbsensi;
 use App\Models\PengajuanCuti;
 use App\Models\PengajuanIzinKeluar;
+use App\Models\Unit;
 use App\Models\User;
 use App\Support\ExcelExporter;
 use App\Support\Kalender;
@@ -91,7 +92,7 @@ class KalenderController extends Controller
             'dispensasi' => $dispensasi,
             'bisaDispensasi' => $kelolaAbsensi && IzinAbsensi::bisaSampaiJam(),
             'unitOpsi' => $kelolaAbsensi ? DB::table('kepegawaians')->join('data_pegawais', 'data_pegawais.id', '=', 'kepegawaians.data_pegawai_id')
-                ->where('data_pegawais.ikut_absensi', true)->whereNotNull('unit_kerja')->distinct()->orderBy('unit_kerja')->pluck('unit_kerja', 'unit_kerja')->all() : [],
+                ->where('data_pegawais.ikut_absensi', true)->whereIn('unit_kerja', Unit::daftar())->distinct()->orderBy('unit_kerja')->pluck('unit_kerja', 'unit_kerja')->all() : [],
             'sinkronTerakhir' => SinkronLibur::terakhir(),
         ]);
     }

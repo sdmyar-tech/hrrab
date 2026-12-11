@@ -36,8 +36,8 @@ class HariLibur extends Model
 
     protected static function booted(): void
     {
-        static::saved(fn () => Cache::forget(self::CACHE_KEY));
-        static::deleted(fn () => Cache::forget(self::CACHE_KEY));
+        static::saved(fn () => Cache::store('array')->forget(self::CACHE_KEY));
+        static::deleted(fn () => Cache::store('array')->forget(self::CACHE_KEY));
     }
 
     public function pembuat(): BelongsTo
@@ -55,7 +55,7 @@ class HariLibur extends Model
             return config('hrrab.hari_libur', []);
         }
 
-        return Cache::rememberForever(self::CACHE_KEY, fn () => self::where('aktif', true)->orderBy('tanggal')
+        return Cache::store('array')->rememberForever(self::CACHE_KEY, fn () => self::where('aktif', true)->orderBy('tanggal')
             ->get(['tanggal'])->map(fn (self $h) => $h->tanggal->toDateString())->all());
     }
 

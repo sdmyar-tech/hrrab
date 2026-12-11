@@ -27,10 +27,10 @@ class Jabatan extends Model
     protected static function booted(): void
     {
         $lupakan = function () {
-            Cache::forget(self::CACHE_KEY);
-            Cache::forget(self::CACHE_KEY . '.aktif');
-            Cache::forget(self::CACHE_PER_UNIT);
-            Cache::forget(self::CACHE_LOKASI);
+            Cache::store('array')->forget(self::CACHE_KEY);
+            Cache::store('array')->forget(self::CACHE_KEY . '.aktif');
+            Cache::store('array')->forget(self::CACHE_PER_UNIT);
+            Cache::store('array')->forget(self::CACHE_LOKASI);
         };
         static::saved($lupakan);
         static::deleted($lupakan);
@@ -48,7 +48,7 @@ class Jabatan extends Model
             return [];
         }
 
-        return Cache::rememberForever(self::CACHE_LOKASI, fn () => DB::table('jabatan_unit_lokasi')
+        return Cache::store('array')->rememberForever(self::CACHE_LOKASI, fn () => DB::table('jabatan_unit_lokasi')
             ->join('jabatans', 'jabatans.id', '=', 'jabatan_unit_lokasi.jabatan_id')
             ->join('units', 'units.id', '=', 'jabatan_unit_lokasi.unit_id')
             ->join('lokasi_kerjas', 'lokasi_kerjas.id', '=', 'jabatan_unit_lokasi.lokasi_kerja_id')
@@ -89,7 +89,7 @@ class Jabatan extends Model
             DB::table('jabatan_unit_lokasi')->insert(collect($lokasiIds)->map('intval')->unique()
                 ->map(fn ($l) => ['jabatan_id' => $this->id, 'unit_id' => $unitId, 'lokasi_kerja_id' => $l])->values()->all());
         });
-        Cache::forget(self::CACHE_LOKASI);
+        Cache::store('array')->forget(self::CACHE_LOKASI);
     }
 
     /**
@@ -109,8 +109,8 @@ class Jabatan extends Model
         if (Schema::hasTable('jabatan_unit_lokasi')) {
             DB::table('jabatan_unit_lokasi')->where('jabatan_id', $this->id)->whereNotIn('unit_id', $unitIds ?: [0])->delete();
         }
-        Cache::forget(self::CACHE_PER_UNIT);
-        Cache::forget(self::CACHE_LOKASI);
+        Cache::store('array')->forget(self::CACHE_PER_UNIT);
+        Cache::store('array')->forget(self::CACHE_LOKASI);
     }
 
     /**
@@ -125,7 +125,7 @@ class Jabatan extends Model
         }
 
         // Hanya jabatan AKTIF yang jadi pilihan (nilai lama yang sudah tersimpan tetap sah: dicek hanya bila nilainya berubah).
-        return Cache::rememberForever(self::CACHE_PER_UNIT, fn () => DB::table('jabatan_unit')
+        return Cache::store('array')->rememberForever(self::CACHE_PER_UNIT, fn () => DB::table('jabatan_unit')
             ->join('jabatans', 'jabatans.id', '=', 'jabatan_unit.jabatan_id')
             ->join('units', 'units.id', '=', 'jabatan_unit.unit_id')
             ->when(Schema::hasColumn('jabatans', 'aktif'), fn ($q) => $q->where('jabatans.aktif', true))
@@ -146,7 +146,7 @@ class Jabatan extends Model
             return config('kepegawaian.jabatan', []);
         }
 
-        return Cache::rememberForever(self::CACHE_KEY, fn () => self::orderBy('nama')->pluck('nama')->all());
+        return Cache::store('array')->rememberForever(self::CACHE_KEY, fn () => self::orderBy('nama')->pluck('nama')->all());
     }
 
     public function sedangAktif(): bool
@@ -161,7 +161,7 @@ class Jabatan extends Model
             return self::daftar();
         }
 
-        return Cache::rememberForever(self::CACHE_KEY . '.aktif', fn () => self::where('aktif', true)->orderBy('nama')->pluck('nama')->all());
+        return Cache::store('array')->rememberForever(self::CACHE_KEY . '.aktif', fn () => self::where('aktif', true)->orderBy('nama')->pluck('nama')->all());
     }
 
     /** Jumlah data yang memakai jabatan ini (jabatan utama, tambahan, penugasan, lowongan, formasi). */

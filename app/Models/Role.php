@@ -59,7 +59,7 @@ class Role extends Model
     /** Panggil setelah centang permission role berubah (sync pivot tidak memicu event model). */
     public static function lupakanCache(): void
     {
-        Cache::forget(self::CACHE_KEY);
+        Cache::store('array')->forget(self::CACHE_KEY);
         self::$memo = null;
     }
 
@@ -91,7 +91,7 @@ class Role extends Model
             return new Collection;
         }
 
-        return self::$memo ??= Cache::rememberForever(self::CACHE_KEY, fn () => self::with('permissions:id,kode')->orderBy('nama')->get());
+        return self::$memo ??= Cache::store('array')->rememberForever(self::CACHE_KEY, fn () => self::with('permissions:id,kode')->orderBy('nama')->get());
     }
 
     /** Baris role sistem $kode (nama tampilan, keterangan, status aktif, permission). */

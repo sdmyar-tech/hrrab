@@ -31,8 +31,8 @@ class UnitOrganisasi extends Model
     protected static function booted(): void
     {
         $lupakan = function () {
-            Cache::forget(self::CACHE_KEY);
-            Cache::forget(Unit::CACHE_UNIT_ORG);
+            Cache::store('array')->forget(self::CACHE_KEY);
+            Cache::store('array')->forget(Unit::CACHE_UNIT_ORG);
         };
         static::saved($lupakan);
         static::deleted($lupakan);
@@ -59,7 +59,7 @@ class UnitOrganisasi extends Model
             $dilepas = Unit::where('unit_organisasi_id', $this->id)->whereNotIn('id', $bagianIds ?: [0])->pluck('nama');
             Unit::where('unit_organisasi_id', $this->id)->whereNotIn('id', $bagianIds ?: [0])->update(['unit_organisasi_id' => null]);
             Unit::whereIn('id', $bagianIds)->update(['unit_organisasi_id' => $this->id]);
-            Cache::forget(Unit::CACHE_UNIT_ORG);
+            Cache::store('array')->forget(Unit::CACHE_UNIT_ORG);
 
             $nama = Unit::whereIn('id', $bagianIds)->pluck('nama');
 
@@ -79,7 +79,7 @@ class UnitOrganisasi extends Model
             return [];
         }
 
-        return Cache::rememberForever(self::CACHE_KEY, fn () => self::orderBy('urutan')->orderBy('nama')->pluck('nama')->all());
+        return Cache::store('array')->rememberForever(self::CACHE_KEY, fn () => self::orderBy('urutan')->orderBy('nama')->pluck('nama')->all());
     }
 
     /** @return array<string, int> "tabel.kolom" => jumlah baris yang memakai unit ini */

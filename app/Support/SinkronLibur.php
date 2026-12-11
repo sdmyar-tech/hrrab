@@ -64,7 +64,7 @@ class SinkronLibur
                     $hitung['hapus']++;
                 });
         });
-        Cache::forget(HariLibur::CACHE_KEY);
+        Cache::store('array')->forget(HariLibur::CACHE_KEY);
 
         $hasil = ['sumber' => $sumber, 'tahun' => $tahunAda, ...$hitung, 'waktu' => now()->toDateTimeString()];
         Cache::forever(self::CACHE_TERAKHIR, $hasil);

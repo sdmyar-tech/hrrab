@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Absensi;
 use App\Models\DataPegawai;
+use App\Models\Unit;
 use App\Models\User;
 use App\Support\Absensi\AksesAbsensi;
 use App\Support\Absensi\EksporAbsensi;
@@ -403,7 +404,9 @@ class AbsensiController extends Controller
 
         return AksesAbsensi::pegawai($user)->join('kepegawaians', 'kepegawaians.data_pegawai_id', '=', 'data_pegawais.id')
             ->when($unit !== null, fn ($q) => $q->whereIn('kepegawaians.unit_kerja', $unit ?: ['__tidak_ada__']))
-            ->distinct()->orderBy('kepegawaians.unit_kerja')->pluck('kepegawaians.unit_kerja')->filter()->values()->all();
+            ->distinct()->pluck('kepegawaians.unit_kerja')
+            // Hanya bagian yang ada di Master Bagian, urut seperti master.
+            ->pipe(fn ($dipakai) => array_values(array_intersect(Unit::daftar(), $dipakai->all())));
     }
 
     private function user(): User

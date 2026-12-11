@@ -34,7 +34,7 @@ class KategoriPengumuman extends Model
 
     protected static function booted(): void
     {
-        $lupakan = fn () => Cache::forget(self::CACHE_KEY);
+        $lupakan = fn () => Cache::store('array')->forget(self::CACHE_KEY);
         static::saved($lupakan);
         static::deleted($lupakan);
     }
@@ -46,7 +46,7 @@ class KategoriPengumuman extends Model
             return array_map(fn ($k) => $k + ['aktif' => true], Pengumuman::KATEGORI);
         }
 
-        return Cache::rememberForever(self::CACHE_KEY, fn () => self::orderBy('urutan')->orderBy('label')->get()
+        return Cache::store('array')->rememberForever(self::CACHE_KEY, fn () => self::orderBy('urutan')->orderBy('label')->get()
             ->mapWithKeys(fn (self $k) => [$k->kode => ['label' => $k->label, 'ikon' => $k->ikon, 'badge' => $k->badge, 'aktif' => $k->aktif]])->all());
     }
 

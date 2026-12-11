@@ -13,7 +13,7 @@ trait PunyaStatusAktif
 {
     public static function bootPunyaStatusAktif(): void
     {
-        $lupakan = fn () => Cache::forget(static::CACHE_KEY . '.aktif');
+        $lupakan = fn () => Cache::store('array')->forget(static::CACHE_KEY . '.aktif');
         static::saved($lupakan);
         static::deleted($lupakan);
     }
@@ -33,7 +33,7 @@ trait PunyaStatusAktif
             return static::daftar();
         }
 
-        return Cache::rememberForever(static::CACHE_KEY . '.aktif', fn () => static::where('aktif', true)->orderBy('urutan')->orderBy('nama')->pluck('nama')->all());
+        return Cache::store('array')->rememberForever(static::CACHE_KEY . '.aktif', fn () => static::where('aktif', true)->orderBy('urutan')->orderBy('nama')->pluck('nama')->all());
     }
 
     /** @return list<string> nama yang NONAKTIF */

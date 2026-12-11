@@ -202,6 +202,7 @@
                                 {{-- Lokasi mengikuti bagian & jabatan (bagian terkunci → bagian kepegawaian sekarang). --}}
                                 <x-select name="lokasi_kerja" id="f-lokasi-kerja" label="Lokasi Kerja" :options="$opsi(\App\Support\PilihanMaster::lokasi(old('lokasi_kerja', $p->kepegawaian->lokasi_kerja ?? '')))"
                                     :selected="$p->kepegawaian->lokasi_kerja ?? ''" placeholder="Pilih lokasi kerja" :required="$wajib('lokasi_kerja')" field-class="mb-0"
+                                    :help="filled($p->kepegawaian->lokasi_kerja ?? null) && ! in_array($p->kepegawaian->lokasi_kerja, \App\Models\LokasiKerja::daftar(), true) ? 'Data tersimpan: ' . $p->kepegawaian->lokasi_kerja . ' (tidak ada di Master Lokasi Kerja). Pilih lokasi yang sesuai.' : null"
                                     data-lokasi-jabatan="[name=jabatan]" :data-lokasi-unit="$bisaPindah ? '[name=unit_kerja]' : null"
                                     :data-lokasi-unit-tetap="$bisaPindah ? null : ($p->kepegawaian->unit_kerja ?? '')" :data-lokasi-bebas="$longgar ? '' : null" />
                             </div>

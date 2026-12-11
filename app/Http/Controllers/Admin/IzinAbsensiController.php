@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\DataPegawai;
 use App\Models\IzinAbsensi;
+use App\Models\Unit;
 use App\Support\Absensi\TanggalAbsensi;
 use App\Support\ExcelExporter;
 use App\Support\FilterDaftar;
@@ -42,7 +43,7 @@ class IzinAbsensiController extends Controller
             'izinBulan' => $bulanan()->get(), // kartu ringkasan = seluruh bulan, tidak ikut saringan
             'pegawais' => DataPegawai::where('ikut_absensi', true)->orderBy('nama_lengkap')->get(['id', 'nama_lengkap', 'nip']),
             'unitOpsi' => DB::table('kepegawaians')->join('data_pegawais', 'data_pegawais.id', '=', 'kepegawaians.data_pegawai_id')
-                ->where('data_pegawais.ikut_absensi', true)->whereNotNull('unit_kerja')->distinct()->orderBy('unit_kerja')->pluck('unit_kerja'),
+                ->where('data_pegawais.ikut_absensi', true)->whereIn('unit_kerja', Unit::daftar())->distinct()->orderBy('unit_kerja')->pluck('unit_kerja'),
         ]);
     }
 

@@ -32,8 +32,8 @@ class LokasiKerja extends Model
     {
         // Lokasi tertaut jabatan (Jabatan::lokasiPerUnit) memakai nama lokasi → ikut disegarkan.
         $lupakan = function () {
-            Cache::forget(self::CACHE_KEY);
-            Cache::forget(Jabatan::CACHE_LOKASI);
+            Cache::store('array')->forget(self::CACHE_KEY);
+            Cache::store('array')->forget(Jabatan::CACHE_LOKASI);
         };
         static::saved($lupakan);
         static::deleted($lupakan);
@@ -49,7 +49,7 @@ class LokasiKerja extends Model
             return config('kepegawaian.lokasi_kerja', []);
         }
 
-        return Cache::rememberForever(self::CACHE_KEY, fn () => self::orderBy('urutan')->orderBy('nama')->pluck('nama')->all());
+        return Cache::store('array')->rememberForever(self::CACHE_KEY, fn () => self::orderBy('urutan')->orderBy('nama')->pluck('nama')->all());
     }
 
     /** Daftarkan nama lokasi yang belum ada di master (mis. hasil impor Excel), di urutan paling akhir. */

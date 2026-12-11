@@ -339,12 +339,19 @@ class EditorData
 
     private static function saran(Model $model, string $kolom): array
     {
-        $ada = DB::table($model->getTable())->whereNotNull($kolom)->distinct()->limit(60)->pluck($kolom)->all();
-        $tambahan = match (true) {
-            str_starts_with($kolom, 'unit_kerja') => config('kepegawaian.unit_kerja', []),
-            str_starts_with($kolom, 'jabatan') => Models\Jabatan::orderBy('nama')->pluck('nama')->all(),
-            default => [],
+        // Kolom bermaster: saran hanya isi masternya, bukan nilai lama yang tersimpan di data.
+        $master = match (true) {
+            str_starts_with($kolom, 'unit_kerja') => Models\Unit::daftar(),
+            str_starts_with($kolom, 'lokasi_kerja') => Models\LokasiKerja::daftar(),
+            $kolom === 'unit_organisasi' => Models\UnitOrganisasi::daftar(),
+            default => null,
         };
+        if ($master !== null) {
+            return $master;
+        }
+
+        $ada = DB::table($model->getTable())->whereNotNull($kolom)->distinct()->limit(60)->pluck($kolom)->all();
+        $tambahan = str_starts_with($kolom, 'jabatan') ? Models\Jabatan::orderBy('nama')->pluck('nama')->all() : [];
 
         return array_values(array_unique(array_merge($ada, $tambahan)));
     }
