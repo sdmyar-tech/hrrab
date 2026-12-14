@@ -12,8 +12,22 @@ use ZipArchive;
  */
 class XlsxWriter
 {
+    /** Gaya sel (indeks cellXfs). Gaya 0-2 dipakai ekspor biasa; 3-5 khusus lembar rekap. */
+    public const GAYA_SUBTOTAL = 3;
+
+    public const GAYA_TOTAL = 4;
+
+    public const GAYA_NAMA = 5;
+
     /**
-     * @param  list<array{name: string, headers: list<string>, rows: iterable<array>}>  $sheets
+     * Opsi tambahan per sheet (semuanya opsional; tanpa opsi = perilaku ekspor biasa):
+     *  - filter: false  → tanpa AutoFilter (cocok untuk sheet dengan sel digabung)
+     *  - kosong: string → teks untuk sel kosong (bawaan '-'; rekap memakai '' agar bersih)
+     *  - merges: list<"A2:A5">  → sel yang digabung (koordinat Excel; baris 1 = judul)
+     *  - gayaBaris: [indeksBaris0 => gaya]  → gaya seluruh baris data (indeks 0 = baris Excel ke-2)
+     *  - gayaSel: ["A2" => gaya]  → gaya satu sel (mengalahkan gayaBaris)
+     *
+     * @param  list<array{name: string, headers: list<string>, rows: iterable<array>, filter?: bool, kosong?: string, merges?: list<string>, gayaBaris?: array<int, int>, gayaSel?: array<string, int>}>  $sheets
      * @return string path file sementara
      */
     public static function tulis(array $sheets): string
@@ -29,7 +43,7 @@ class XlsxWriter
 
         $rentang = [];
         foreach (array_values($sheets) as $i => $sheet) {
-            [$xml, $rentang[$i]] = self::worksheet($sheet['headers'], $sheet['rows']);
+            [$xml, $rentang[$i]] = self::worksheet($sheet['headers'], $sheet['rows'], $sheet);
             $zip->addFromString('xl/worksheets/sheet' . ($i + 1) . '.xml', $xml);
         }
 
@@ -46,16 +60,19 @@ class XlsxWriter
 
     /**
      * @param  list<string>  $headers
-     * @return array{0: string, 1: string} XML sheet & rentang AutoFilter (mis. A1:F20)
+     * @return array{0: string, 1: ?string} XML sheet & rentang AutoFilter (mis. A1:F20; null bila tanpa filter)
      */
-    private static function worksheet(array $headers, iterable $rows): array
+    private static function worksheet(array $headers, iterable $rows, array $opsi = []): array
     {
         $jumlahKolom = max(count($headers), 1);
         $lebar = array_map(fn ($h) => mb_strlen((string) $h), $headers);
+        $kosong = $opsi['kosong'] ?? '-';
+        $gayaBaris = $opsi['gayaBaris'] ?? [];
+        $gayaSel = $opsi['gayaSel'] ?? [];
         $isi = '';
         $baris = 1;
 
-        $isi .= self::baris($baris, $headers, 1);
+        $isi .= self::baris($baris, $headers, 1, $kosong);
 
         foreach ($rows as $row) {
             $baris++;
@@ -63,7 +80,7 @@ class XlsxWriter
             foreach ($nilai as $k => $v) {
                 $lebar[$k] = max($lebar[$k] ?? 0, min(max(array_map('mb_strlen', explode("\n", (string) $v))), 60));
             }
-            $isi .= self::baris($baris, $nilai, 0);
+            $isi .= self::baris($baris, $nilai, $gayaBaris[$baris - 2] ?? 0, $kosong, $gayaSel);
         }
 
         $kolom = '';
@@ -71,7 +88,8 @@ class XlsxWriter
             $kolom .= '<col min="' . ($k + 1) . '" max="' . ($k + 1) . '" width="' . (max($lebar[$k] ?? 8, 8) + 3) . '" customWidth="1"/>';
         }
 
-        $rentang = 'A1:' . self::hurufKolom($jumlahKolom - 1) . max($baris, 1);
+        $rentang = ($opsi['filter'] ?? true) ? 'A1:' . self::hurufKolom($jumlahKolom - 1) . max($baris, 1) : null;
+        $gabung = $opsi['merges'] ?? [];
 
         return ['<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
             . '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
@@ -79,23 +97,27 @@ class XlsxWriter
             . '<sheetFormatPr defaultRowHeight="15"/>'
             . '<cols>' . $kolom . '</cols>'
             . '<sheetData>' . $isi . '</sheetData>'
-            . '<autoFilter ref="' . $rentang . '"/>'
+            . ($rentang ? '<autoFilter ref="' . $rentang . '"/>' : '')
+            . ($gabung ? '<mergeCells count="' . count($gabung) . '">' . implode('', array_map(fn ($m) => '<mergeCell ref="' . $m . '"/>', $gabung)) . '</mergeCells>' : '')
             . '</worksheet>', $rentang];
     }
 
-    private static function baris(int $nomor, array $nilai, int $gaya): string
+    /** @param  array<string, int>  $gayaSel  gaya per sel ("A2" => gaya) yang mengalahkan gaya baris */
+    private static function baris(int $nomor, array $nilai, int $gaya, string $kosong = '-', array $gayaSel = []): string
     {
         $sel = '';
         $tinggi = 1; // jumlah baris teks tertinggi pada baris ini
         foreach (array_values($nilai) as $k => $v) {
-            $teks = self::bersihkan($v);
-            $gayaSel = $gaya;
-            if (str_contains($teks, "\n")) {
-                $gayaSel = 2;
+            $teks = self::bersihkan($v, $kosong);
+            $rujukan = self::hurufKolom($k) . $nomor;
+            $gayaIni = $gayaSel[$rujukan] ?? $gaya;
+            // Teks multi-baris dibungkus (gaya 2), kecuali sel yang gayanya ditentukan khusus (gaya rekap ≥ 3).
+            if (str_contains($teks, "\n") && $gayaIni < self::GAYA_SUBTOTAL) {
+                $gayaIni = 2;
                 // Baris yang lebih panjang dari lebar kolom maksimum (60) ikut terlipat.
                 $tinggi = max($tinggi, array_sum(array_map(fn ($b) => max(1, (int) ceil(mb_strlen($b) / 60)), explode("\n", $teks))));
             }
-            $sel .= '<c r="' . self::hurufKolom($k) . $nomor . '" t="inlineStr" s="' . $gayaSel . '"><is><t xml:space="preserve">'
+            $sel .= '<c r="' . $rujukan . '" t="inlineStr" s="' . $gayaIni . '"><is><t xml:space="preserve">'
                 . htmlspecialchars($teks, ENT_XML1 | ENT_QUOTES, 'UTF-8') . '</t></is></c>';
         }
         // Tinggi baris diisi sendiri agar semua poin terlihat di aplikasi mana pun (maksimum Excel 409).
@@ -104,9 +126,9 @@ class XlsxWriter
         return '<row r="' . $nomor . '"' . $atribut . '>' . $sel . '</row>';
     }
 
-    private static function bersihkan(mixed $v): string
+    private static function bersihkan(mixed $v, string $kosong = '-'): string
     {
-        $teks = $v === null || $v === '' ? '-' : (string) $v;
+        $teks = $v === null || $v === '' ? $kosong : (string) $v;
 
         // Buang karakter kontrol yang tidak valid di XML.
         return preg_replace('/[\x00-\x08\x0B\x0C\x0E-\x1F]/u', '', $teks) ?? '';
@@ -175,16 +197,19 @@ class XlsxWriter
         $filter = '';
         foreach ($nama as $i => $n) {
             $sheets .= '<sheet name="' . htmlspecialchars($n, ENT_XML1 | ENT_QUOTES, 'UTF-8') . '" sheetId="' . ($i + 1) . '" r:id="rId' . ($i + 1) . '"/>';
+            if (($rentang[$i] ?? null) === null) {
+                continue; // sheet tanpa AutoFilter
+            }
             // Nama tersembunyi _FilterDatabase membuat Excel mengenali rentang AutoFilter.
             // Isi definedName juga teks XML: nama sheet seperti "Mutasi & Rangkap" wajib di-escape, kalau tidak file korup.
-            $rujukan = "'" . str_replace("'", "''", $n) . "'!" . self::absolut($rentang[$i] ?? 'A1:A1');
+            $rujukan = "'" . str_replace("'", "''", $n) . "'!" . self::absolut($rentang[$i]);
             $filter .= '<definedName name="_xlnm._FilterDatabase" localSheetId="' . $i . '" hidden="1">' . htmlspecialchars($rujukan, ENT_XML1 | ENT_NOQUOTES, 'UTF-8') . '</definedName>';
         }
 
         return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
             . '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
             . '<sheets>' . $sheets . '</sheets>'
-            . '<definedNames>' . $filter . '</definedNames>'
+            . ($filter !== '' ? '<definedNames>' . $filter . '</definedNames>' : '')
             . '</workbook>';
     }
 
@@ -205,22 +230,31 @@ class XlsxWriter
             . '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' . $rel . '</Relationships>';
     }
 
-    /** Gaya 0 = isi (border tipis), gaya 1 = header (maroon, teks putih tebal), gaya 2 = isi multi-baris (dibungkus). */
+    /**
+     * Gaya 0 = isi (border tipis), 1 = header (maroon, teks putih tebal), 2 = isi multi-baris (dibungkus).
+     * Rekap: 3 = subtotal (tebal, abu muda), 4 = total akhir (tebal, merah muda), 5 = nama pegawai yang digabung (rata tengah vertikal).
+     */
     private static function styles(): string
     {
         return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
             . '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
-            . '<fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font></fonts>'
-            . '<fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>'
-            . '<fill><patternFill patternType="solid"><fgColor rgb="FF880F12"/><bgColor indexed="64"/></patternFill></fill></fills>'
+            . '<fonts count="3"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font>'
+            . '<font><b/><sz val="11"/><name val="Calibri"/></font></fonts>'
+            . '<fills count="5"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>'
+            . '<fill><patternFill patternType="solid"><fgColor rgb="FF880F12"/><bgColor indexed="64"/></patternFill></fill>'
+            . '<fill><patternFill patternType="solid"><fgColor rgb="FFF2F2F2"/><bgColor indexed="64"/></patternFill></fill>'
+            . '<fill><patternFill patternType="solid"><fgColor rgb="FFF8DEDE"/><bgColor indexed="64"/></patternFill></fill></fills>'
             . '<borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border>'
             . '<border><left style="thin"><color rgb="FFD9D9D9"/></left><right style="thin"><color rgb="FFD9D9D9"/></right>'
             . '<top style="thin"><color rgb="FFD9D9D9"/></top><bottom style="thin"><color rgb="FFD9D9D9"/></bottom><diagonal/></border></borders>'
             . '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>'
-            . '<cellXfs count="3">'
+            . '<cellXfs count="6">'
             . '<xf numFmtId="49" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1"><alignment vertical="top" wrapText="0"/></xf>'
             . '<xf numFmtId="49" fontId="1" fillId="2" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1"><alignment vertical="center"/></xf>'
             . '<xf numFmtId="49" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf>'
+            . '<xf numFmtId="49" fontId="2" fillId="3" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1"><alignment vertical="top"/></xf>'
+            . '<xf numFmtId="49" fontId="2" fillId="4" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1"><alignment vertical="top"/></xf>'
+            . '<xf numFmtId="49" fontId="2" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyBorder="1" applyAlignment="1"><alignment vertical="center" wrapText="1"/></xf>'
             . '</cellXfs>'
             . '<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>'
             . '</styleSheet>';

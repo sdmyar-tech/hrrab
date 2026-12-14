@@ -10,10 +10,6 @@
 <main class="dashboard-content">
     <div class="container-fluid">
         <x-page-header title="Pengajuan Cuti" eyebrow="Data Pengajuan" subtitle="Tinjau, setujui, atau tolak pengajuan cuti pegawai.">
-            <x-slot:actions>
-                @include('partials.tombol-ekspor-rekap', ['eksporRoute' => 'admin.pengajuan-cuti.export-rekap'])
-                @include('partials.tombol-ekspor', ['eksporRoute' => 'admin.pengajuan-cuti.export'])
-            </x-slot:actions>
         </x-page-header>
 
         @include('admin.pengajuan._stat-status', ['hitung' => $hitungStatus, 'route' => 'admin.pengajuan-cuti.index', 'satuan' => 'pengajuan'])
@@ -24,6 +20,10 @@
                 @if ($bidangTabs)
                     <x-slot:chips>@include('admin.partials.gm-bidang-tabs', ['route' => 'admin.pengajuan-cuti.index', 'bagian' => 'chip'])</x-slot:chips>
                 @endif
+                <x-slot:ekspor>
+                    @include('partials.tombol-ekspor-rekap', ['eksporRoute' => 'admin.pengajuan-cuti.export-rekap', 'eksporJenis' => \App\Support\RekapPengajuanPegawai::CUTI_JENIS, 'eksporTahun' => $tahunRekap])
+                    @include('partials.tombol-ekspor', ['eksporRoute' => 'admin.pengajuan-cuti.export'])
+                </x-slot:ekspor>
             </x-filter-bar>
 
             <x-table caption="Daftar pengajuan cuti" sticky striped scroll>

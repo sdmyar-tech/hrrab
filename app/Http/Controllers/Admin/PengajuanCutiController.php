@@ -40,7 +40,10 @@ class PengajuanCutiController extends Controller
         // Kartu angka: saringan yang sama tanpa status (baca-saja).
         $hitungStatus = HitungStatus::dari($this->filteredQuery(FilterDaftar::semuaStatus($request, paksa: true)));
 
-        return view('admin.pengajuan-cuti.index', compact('pengajuanCutis', 'bidangTabs', 'hitungStatus', 'filter') + $urut);
+        // Pilihan tahun menu Ekspor Rekap: hanya tahun yang punya cuti disetujui di data yang boleh dilihat.
+        $tahunRekap = RekapPengajuanPegawai::tahunTersedia($this->dasar($request), 'tanggal_mulai');
+
+        return view('admin.pengajuan-cuti.index', compact('pengajuanCutis', 'bidangTabs', 'hitungStatus', 'filter', 'tahunRekap') + $urut);
     }
 
     public function show(PengajuanCuti $pengajuanCuti): View
@@ -94,7 +97,7 @@ class PengajuanCutiController extends Controller
     /** Rekap per pegawai (sisa cuti, terpakai, jumlah pengajuan) untuk satu tahun; pegawai mengikuti hak lihat & filter aktif. */
     public function exportRekap(Request $request): BinaryFileResponse
     {
-        return RekapPengajuanPegawai::cuti($this->filteredQuery(FilterDaftar::semuaStatus($request)), $request);
+        return RekapPengajuanPegawai::cuti($this->filteredQuery(FilterDaftar::semuaStatus($request->duplicate(array_diff_key($request->query(), ['jenis' => 1])), paksa: true)), $request);
     }
 
     /** @return list<int> pengajuan di daftar ini yang menunggu persetujuan pengguna */
@@ -111,8 +114,7 @@ class PengajuanCutiController extends Controller
             ->statusTugas(['pending' => 'Menunggu', 'approved' => 'Disetujui', 'rejected' => 'Ditolak'], $this->idTugas($request))
             ->pilihan('jenis', 'Jenis', ['tahunan' => 'Cuti Tahunan', 'besar' => 'Cuti Besar'], null, 'jenis_cuti')
             ->bagian('unit_kerja')
-            ->rentangTanggal('tanggal_mulai', 'Tgl mulai')
-            ->rentangTanggal('tanggal_selesai', 'Tgl selesai', 'selesai')
+            ->periode('tanggal_mulai', 'tanggal_selesai', 'Periode cuti')
             ->pertahankan(['bidang']);
     }
 

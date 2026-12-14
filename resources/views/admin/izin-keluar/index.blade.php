@@ -11,10 +11,6 @@
     <div class="container-fluid">
         <x-page-header title="Izin" eyebrow="Data Pengajuan"
             subtitle="Setujui atau tolak izin pegawai. Izin keluar mendapat tiket untuk security; izin telat masuk & tidak masuk tercatat di absensi.">
-            <x-slot:actions>
-                @include('partials.tombol-ekspor-rekap', ['eksporRoute' => 'admin.izin-keluar.export-rekap'])
-                @include('partials.tombol-ekspor', ['eksporRoute' => 'admin.izin-keluar.export'])
-            </x-slot:actions>
         </x-page-header>
 
         @include('admin.pengajuan._stat-status', ['hitung' => $hitungStatus, 'route' => 'admin.izin-keluar.index', 'satuan' => 'izin'])
@@ -25,6 +21,10 @@
                 @if ($bidangTabs)
                     <x-slot:chips>@include('admin.partials.gm-bidang-tabs', ['route' => 'admin.izin-keluar.index', 'bagian' => 'chip'])</x-slot:chips>
                 @endif
+                <x-slot:ekspor>
+                    @include('partials.tombol-ekspor-rekap', ['eksporRoute' => 'admin.izin-keluar.export-rekap', 'eksporJenis' => \App\Models\PengajuanIzinKeluar::JENIS, 'eksporTahun' => $tahunRekap])
+                    @include('partials.tombol-ekspor', ['eksporRoute' => 'admin.izin-keluar.export'])
+                </x-slot:ekspor>
             </x-filter-bar>
 
             <x-table caption="Daftar izin" sticky striped scroll>

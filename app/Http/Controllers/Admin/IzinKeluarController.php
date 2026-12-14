@@ -39,7 +39,10 @@ class IzinKeluarController extends Controller
         // Kartu angka: saringan yang sama tanpa status (baca-saja).
         $hitungStatus = HitungStatus::dari($this->filteredQuery(FilterDaftar::semuaStatus($request, paksa: true)));
 
-        return view('admin.izin-keluar.index', compact('izinKeluars', 'bidangTabs', 'hitungStatus', 'filter') + $urut);
+        // Pilihan tahun menu Ekspor Rekap: hanya tahun yang punya izin disetujui di data yang boleh dilihat.
+        $tahunRekap = RekapPengajuanPegawai::tahunTersedia($this->dasar($request), 'tanggal');
+
+        return view('admin.izin-keluar.index', compact('izinKeluars', 'bidangTabs', 'hitungStatus', 'filter', 'tahunRekap') + $urut);
     }
 
     public function show(PengajuanIzinKeluar $izinKeluar): View
@@ -83,7 +86,7 @@ class IzinKeluarController extends Controller
     /** Rekap per pegawai (izin keluar/telat/tidak masuk) untuk satu tahun; pegawai mengikuti hak lihat & filter aktif. */
     public function exportRekap(Request $request): BinaryFileResponse
     {
-        return RekapPengajuanPegawai::izin($this->filteredQuery(FilterDaftar::semuaStatus($request)), $request);
+        return RekapPengajuanPegawai::izin($this->filteredQuery(FilterDaftar::semuaStatus($request->duplicate(array_diff_key($request->query(), ['jenis' => 1])), paksa: true)), $request);
     }
 
     /** @return list<int> pengajuan di daftar ini yang menunggu persetujuan pengguna */

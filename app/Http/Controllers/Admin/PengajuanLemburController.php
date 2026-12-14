@@ -90,7 +90,7 @@ class PengajuanLemburController extends Controller
     /** Rekap per pegawai (jumlah pengajuan & jam lembur disetujui) untuk satu tahun; pegawai mengikuti hak lihat & filter aktif. */
     public function exportRekap(Request $request): BinaryFileResponse
     {
-        return RekapPengajuanPegawai::lembur($this->filteredQuery(FilterDaftar::semuaStatus($request)), $request);
+        return RekapPengajuanPegawai::lembur($this->filteredQuery(FilterDaftar::semuaStatus($request, paksa: true)), $request);
     }
 
     /** @return list<int> pengajuan di daftar ini yang menunggu persetujuan pengguna */

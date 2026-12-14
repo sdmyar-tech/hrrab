@@ -12,7 +12,7 @@ class ExcelExporter
         return self::downloadMultiSheet($filename, [['name' => $namaSheet, 'headers' => $headers, 'rows' => $rows]]);
     }
 
-    /** @param list<array{name: string, headers: list<string>, rows: iterable<array>}> $sheets */
+    /** @param list<array{name: string, headers: list<string>, rows: iterable<array>}> $sheets  (opsi lain per sheet: lihat XlsxWriter::tulis) */
     public static function downloadMultiSheet(string $filename, array $sheets): BinaryFileResponse
     {
         $filename = preg_replace('/\.xlsx?$/i', '', $filename) . '.xlsx';

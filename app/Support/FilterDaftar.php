@@ -136,6 +136,18 @@ final class FilterDaftar
         return $this;
     }
 
+    /**
+     * Periode: [dari] s/d [sampai] untuk data yang punya tanggal mulai & selesai (mis. cuti). Yang tampil = data yang
+     * rentangnya BERIRISAN dengan periode (cuti yang mulai sebelum periode tapi berlangsung di dalamnya ikut).
+     * Parameter URL: {nama}_dari / {nama}_sampai (bawaan periode_dari / periode_sampai).
+     */
+    public function periode(string $kolomMulai, string $kolomSelesai, string $label, string $nama = 'periode'): self
+    {
+        $this->kontrol[] = ['tipe' => 'tanggal', 'nama' => $nama, 'label' => $label, 'kolom' => $kolomMulai, 'kolomSelesai' => $kolomSelesai];
+
+        return $this;
+    }
+
     /** Rentang tanggal pada kolom di RELASI (mis. kepegawaian.tanggal_masuk): hanya yang punya relasi & tanggal dalam rentang. */
     public function rentangRelasi(string $relasi, string $kolom, string $label, string $nama = 'tanggal'): self
     {
@@ -195,6 +207,10 @@ final class FilterDaftar
             } elseif ($k['tipe'] === 'bulan') {
                 $awal = $this->bulanDipilih($k['nama']);
                 $query->whereBetween($k['kolom'], [$awal->toDateString(), $awal->copy()->endOfMonth()->toDateString()]);
+            } elseif (isset($k['kolomSelesai'])) {
+                [$dari, $sampai] = FilterTanggal::rentang($this->request, $k['nama'] . '_dari', $k['nama'] . '_sampai');
+                $query->when($dari, fn ($q) => $q->whereDate($k['kolomSelesai'], '>=', $dari->toDateString()))
+                    ->when($sampai, fn ($q) => $q->whereDate($k['kolom'], '<=', $sampai->toDateString()));
             } elseif (isset($k['relasi'])) {
                 if ($this->tanggalAktif($k['nama'])) {
                     $query->whereHas($k['relasi'], fn ($q) => FilterTanggal::terapkanNama($q, $k['kolom'], $this->request, $k['nama']));

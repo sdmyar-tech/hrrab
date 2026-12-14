@@ -10,10 +10,6 @@
 <main class="dashboard-content">
     <div class="container-fluid">
         <x-page-header title="Pengajuan Lembur" eyebrow="Data Pengajuan" subtitle="Tinjau, setujui, atau tolak pengajuan lembur pegawai.">
-            <x-slot:actions>
-                @include('partials.tombol-ekspor-rekap', ['eksporRoute' => 'admin.pengajuan-lembur.export-rekap'])
-                @include('partials.tombol-ekspor', ['eksporRoute' => 'admin.pengajuan-lembur.export'])
-            </x-slot:actions>
         </x-page-header>
 
         @include('admin.pengajuan._stat-status', ['hitung' => $hitungStatus, 'route' => 'admin.pengajuan-lembur.index', 'satuan' => 'pengajuan'])
@@ -24,6 +20,10 @@
                 @if ($bidangTabs)
                     <x-slot:chips>@include('admin.partials.gm-bidang-tabs', ['route' => 'admin.pengajuan-lembur.index', 'bagian' => 'chip'])</x-slot:chips>
                 @endif
+                <x-slot:ekspor>
+                    @include('partials.tombol-ekspor-rekap', ['eksporRoute' => 'admin.pengajuan-lembur.export-rekap'])
+                    @include('partials.tombol-ekspor', ['eksporRoute' => 'admin.pengajuan-lembur.export'])
+                </x-slot:ekspor>
             </x-filter-bar>
 
             <x-table caption="Daftar pengajuan lembur" sticky striped scroll>

@@ -434,12 +434,13 @@ class DashboardData
             ->selectRaw("DATE_FORMAT(tanggal, '%Y-%m') b, sum(jumlah_jam) n")->groupBy('b')->pluck('n', 'b');
 
         // Klik batang bulan → daftar pengajuan yang disetujui pada bulan itu.
-        $seri = fn ($data, string $rute) => $bulan->map(fn ($b) => [
+        // Cuti memakai filter Periode (periode_dari/sampai); lembur memakai rentang tanggal lembur (tanggal_dari/sampai).
+        $seri = fn ($data, string $rute, string $nama) => $bulan->map(fn ($b) => [
             'label' => $b->translatedFormat('M'), 'judul' => $b->translatedFormat('F Y'), 'jumlah' => round((float) ($data[$b->format('Y-m')] ?? 0), 1),
-            'url' => route($rute, ['status' => 'approved', 'tanggal_dari' => $b->toDateString(), 'tanggal_sampai' => $b->copy()->endOfMonth()->toDateString()]),
+            'url' => route($rute, ['status' => 'approved', $nama . '_dari' => $b->toDateString(), $nama . '_sampai' => $b->copy()->endOfMonth()->toDateString()]),
         ])->all();
 
-        return ['cuti' => $seri($cuti, 'admin.pengajuan-cuti.index'), 'lembur' => $seri($lembur, 'admin.pengajuan-lembur.index')];
+        return ['cuti' => $seri($cuti, 'admin.pengajuan-cuti.index', 'periode'), 'lembur' => $seri($lembur, 'admin.pengajuan-lembur.index', 'tanggal')];
     }
 
     private static function pipeline(): array

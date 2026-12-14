@@ -7,19 +7,28 @@ use App\Models\PengajuanCuti;
 use App\Models\PengajuanIzinKeluar;
 use App\Models\PengajuanLembur;
 use App\Models\User;
+use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Auth;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 /**
- * Ekspor rekap PER PEGAWAI untuk cuti, lembur & izin (satu baris = satu pegawai, dihitung untuk satu tahun).
- * Daftar pegawai = pegawai yang muncul di daftar pengajuan menurut hak lihat & filter aktif pengguna
- * (sama dengan ekspor biasa); angkanya dihitung ulang dari seluruh pengajuan pegawai itu pada tahun terpilih.
+ * Ekspor "Rekap" cuti, lembur & izin: setiap kejadian yang DISETUJUI dirinci per pegawai (bukan sekadar hitungan).
+ *  - Cuti Tahunan: satu baris per pegawai, kolom Cuti 1..6 (tanggal), total & sisa jatah 12 hari.
+ *  - Cuti Besar / Lembur / Izin (keluar, telat masuk, tidak masuk): nama pegawai digabung, tiap kejadian satu baris,
+ *    subtotal per pegawai, dan total seluruh pegawai di baris paling bawah.
+ * Pegawai & isi mengikuti hak lihat dan filter yang sedang aktif di halamannya (status diabaikan: hanya yang disetujui).
  */
 class RekapPengajuanPegawai
 {
+    public const CUTI_JENIS = ['tahunan' => 'Cuti Tahunan', 'besar' => 'Cuti Besar'];
+
+    private const BULAN = [1 => 'Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+
+    private const SEMUA_PEGAWAI = 'SELURUH PEGAWAI';
+
     /** Tahun rekap dari ?tahun=; bawaan tahun berjalan, dibatasi agar tidak ngawur. */
     public static function tahun(Request $request): int
     {
@@ -28,118 +37,256 @@ class RekapPengajuanPegawai
         return $tahun >= 2000 && $tahun <= now()->year + 1 ? $tahun : now()->year;
     }
 
-    /** Pilihan tahun untuk menu tombol: tahun berjalan dan 2 tahun sebelumnya. */
-    public static function pilihanTahun(): array
+    /**
+     * Tahun yang punya data disetujui di $pengajuanTerlihat (terbaru dulu) untuk menu pilihan tahun; kosong → tahun berjalan.
+     *
+     * @return list<int>
+     */
+    public static function tahunTersedia(Builder $pengajuanTerlihat, string $kolomTanggal): array
     {
-        return [now()->year, now()->year - 1, now()->year - 2];
+        $model = $pengajuanTerlihat->getModel();
+        $kolom = $model->qualifyColumn($kolomTanggal);
+        $tahun = (clone $pengajuanTerlihat)->reorder()->where($model->qualifyColumn('status'), 'approved')
+            ->selectRaw("YEAR({$kolom}) as tahun_rekap")->distinct()->pluck('tahun_rekap')
+            ->filter()->map(fn ($t) => (int) $t)->sortDesc()->values()->all();
+
+        return $tahun ?: [now()->year];
     }
+
+    // ---------------------------------------------------------------- Cuti
 
     public static function cuti(Builder $pengajuanTerlihat, Request $request): BinaryFileResponse
     {
         $tahun = self::tahun($request);
-        $baris = self::perPegawai($pengajuanTerlihat, PengajuanCuti::class, 'tanggal_mulai', $tahun, $request)->map(function (array $p) {
-            /** @var Collection<int, PengajuanCuti> $cuti */
-            $cuti = $p['pengajuan'];
-            $disetujui = $cuti->where('status', PengajuanCuti::STATUS_APPROVED);
-            $tahunan = (int) $disetujui->where('jenis_cuti', PengajuanCuti::JENIS_TAHUNAN)->sum('lama_cuti');
-            // Sama dengan PengajuanCuti::sisaCutiTahunan(): Umrah (cuti besar) ikut memotong jatah tahunan.
-            $umrah = (int) $disetujui->where('jenis_cuti', PengajuanCuti::JENIS_BESAR)
-                ->whereIn('kategori_cuti_besar', PengajuanCuti::KATEGORI_HABISKAN_TAHUNAN)->sum('lama_cuti');
-            $besar = (int) $disetujui->where('jenis_cuti', PengajuanCuti::JENIS_BESAR)->sum('lama_cuti');
 
-            return [
-                ...self::identitas($p['pegawai']),
-                PengajuanCuti::ANNUAL_QUOTA,
-                $tahunan,
-                $umrah,
-                max(0, PengajuanCuti::ANNUAL_QUOTA - $tahunan - $umrah),
-                $besar,
-                $cuti->whereIn('status', [PengajuanCuti::STATUS_PENDING, PengajuanCuti::STATUS_APPROVED])->count() . '/' . PengajuanCuti::MAX_PENGAJUAN_PER_TAHUN,
-                $cuti->count(),
-                $cuti->where('status', PengajuanCuti::STATUS_PENDING)->count(),
-                $disetujui->count(),
-                $cuti->where('status', PengajuanCuti::STATUS_REJECTED)->count(),
-            ];
-        });
-
-        return ExcelExporter::download(ExcelExporter::namaFile("rekap-cuti-{$tahun}"), [
-            'Nama Pegawai', 'NIP', 'Bagian',
-            'Jatah Cuti Tahunan (hari)', 'Cuti Tahunan Terpakai (hari)', 'Umrah yang Memotong Jatah (hari)', 'Sisa Cuti Tahunan (hari)', 'Cuti Besar Disetujui (hari)',
-            'Pengajuan Aktif / Batas Per Tahun', 'Total Pengajuan', 'Menunggu', 'Disetujui', 'Ditolak',
-        ], $baris, "Rekap Cuti {$tahun}");
-    }
-
-    public static function lembur(Builder $pengajuanTerlihat, Request $request): BinaryFileResponse
-    {
-        $tahun = self::tahun($request);
-        $baris = self::perPegawai($pengajuanTerlihat, PengajuanLembur::class, 'tanggal', $tahun, $request)->map(function (array $p) {
-            /** @var Collection<int, PengajuanLembur> $lembur */
-            $lembur = $p['pengajuan'];
-            $disetujui = $lembur->where('status', PengajuanLembur::STATUS_APPROVED);
-
-            return [
-                ...self::identitas($p['pegawai']),
-                $lembur->count(),
-                $lembur->where('status', PengajuanLembur::STATUS_PENDING)->count(),
-                $disetujui->count(),
-                $lembur->where('status', PengajuanLembur::STATUS_REJECTED)->count(),
-                round((float) $disetujui->sum('jumlah_jam'), 2),
-                round((float) $lembur->where('status', PengajuanLembur::STATUS_PENDING)->sum('jumlah_jam'), 2),
-            ];
-        });
-
-        return ExcelExporter::download(ExcelExporter::namaFile("rekap-lembur-{$tahun}"), [
-            'Nama Pegawai', 'NIP', 'Bagian',
-            'Total Pengajuan', 'Menunggu', 'Disetujui', 'Ditolak', 'Jam Lembur Disetujui', 'Jam Lembur Menunggu',
-        ], $baris, "Rekap Lembur {$tahun}");
-    }
-
-    public static function izin(Builder $pengajuanTerlihat, Request $request): BinaryFileResponse
-    {
-        $tahun = self::tahun($request);
-        $baris = self::perPegawai($pengajuanTerlihat, PengajuanIzinKeluar::class, 'tanggal', $tahun, $request)->map(function (array $p) {
-            /** @var Collection<int, PengajuanIzinKeluar> $izin */
-            $izin = $p['pengajuan'];
-            $disetujui = $izin->where('status', PengajuanIzinKeluar::STATUS_APPROVED);
-
-            return [
-                ...self::identitas($p['pegawai']),
-                $izin->count(),
-                $izin->where('status', PengajuanIzinKeluar::STATUS_PENDING)->count(),
-                $disetujui->count(),
-                $izin->where('status', PengajuanIzinKeluar::STATUS_REJECTED)->count(),
-                $disetujui->where('jenis', PengajuanIzinKeluar::JENIS_JAM)->count(),
-                $disetujui->where('jenis', PengajuanIzinKeluar::JENIS_TELAT)->count(),
-                $disetujui->where('jenis', PengajuanIzinKeluar::JENIS_HARIAN)->count(),
-                (int) $disetujui->where('jenis', PengajuanIzinKeluar::JENIS_HARIAN)->sum('lama_hari'),
-                $disetujui->where('keperluan', 'sakit')->count(),
-            ];
-        });
-
-        return ExcelExporter::download(ExcelExporter::namaFile("rekap-izin-{$tahun}"), [
-            'Nama Pegawai', 'NIP', 'Bagian',
-            'Total Pengajuan', 'Menunggu', 'Disetujui', 'Ditolak',
-            'Izin Keluar Disetujui (kali)', 'Izin Telat Masuk Disetujui (kali)', 'Izin Tidak Masuk Disetujui (kali)', 'Izin Tidak Masuk Disetujui (hari kerja)', 'Izin Karena Sakit Disetujui (kali)',
-        ], $baris, "Rekap Izin {$tahun}");
-    }
-
-    /** @return list<string|null> nama, NIP, bagian */
-    private static function identitas(DataPegawai $pegawai): array
-    {
-        return [$pegawai->nama_lengkap, $pegawai->nip, $pegawai->kepegawaian?->unit_kerja];
+        return $request->query('rekap_jenis') === 'besar'
+            ? self::cutiBesar($pengajuanTerlihat, $tahun)
+            : self::cutiTahunan($pengajuanTerlihat, $tahun, $request);
     }
 
     /**
-     * Pegawai di $pengajuanTerlihat (query yang sudah disaring hak lihat & filter) beserta SEMUA pengajuannya pada $tahun.
-     * Pemegang hak "Lihat semua data pengajuan" juga mendapat pegawai aktif yang belum pernah mengajukan (sisa cuti penuh),
-     * disaring oleh kotak cari (q) dan pilihan bagian saja; filter status/tanggal tidak berlaku untuk daftar pegawainya.
-     *
-     * @param  class-string<\Illuminate\Database\Eloquent\Model>  $model
-     * @return Collection<int, array{pegawai: DataPegawai, pengajuan: Collection}>
+     * Cuti tahunan: Nama | Cuti 1 | Total Cuti 1 | Sisa | … sampai Cuti 6 | Total Cuti Pegawai | Sisa Cuti Pegawai.
+     * Umrah (cuti besar yang memotong jatah tahunan) ikut mengisi kolom Cuti dengan keterangan "(Umrah)".
+     * Daftar pegawai mengikuti filter; isi tiap pegawai adalah SELURUH cuti disetujuinya pada tahun itu (agar sisanya benar).
      */
-    private static function perPegawai(Builder $pengajuanTerlihat, string $model, string $kolomTanggal, int $tahun, Request $request): Collection
+    private static function cutiTahunan(Builder $pengajuanTerlihat, int $tahun, Request $request): BinaryFileResponse
     {
-        $idPegawai = (clone $pengajuanTerlihat)->reorder()->distinct()->pluck($pengajuanTerlihat->getModel()->qualifyColumn('data_pegawai_id'));
+        $idPegawai = self::idPegawai($pengajuanTerlihat, $request);
+        $kuota = PengajuanCuti::ANNUAL_QUOTA;
+
+        $cuti = PengajuanCuti::whereIn('data_pegawai_id', $idPegawai)
+            ->where('status', PengajuanCuti::STATUS_APPROVED)->whereYear('tanggal_mulai', $tahun)
+            ->where(fn ($q) => $q->where('jenis_cuti', PengajuanCuti::JENIS_TAHUNAN)
+                ->orWhereIn('kategori_cuti_besar', PengajuanCuti::KATEGORI_HABISKAN_TAHUNAN))
+            ->orderBy('tanggal_mulai')->orderBy('id')->get()->groupBy('data_pegawai_id');
+
+        // Maksimum 6 pengajuan per tahun; kolom bertambah bila Admin pernah melampaui batas itu.
+        $jumlahKolom = max(PengajuanCuti::MAX_PENGAJUAN_PER_TAHUN, (int) $cuti->map->count()->max());
+
+        $judul = ['Nama Pegawai'];
+        for ($i = 1; $i <= $jumlahKolom; $i++) {
+            array_push($judul, "Cuti {$i}", "Total Cuti {$i}", 'Sisa');
+        }
+        array_push($judul, 'Total Cuti Pegawai', 'Sisa Cuti Pegawai');
+
+        $baris = [];
+        $totalKolom = array_fill(0, $jumlahKolom, 0);
+        $totalSemua = 0;
+        foreach (DataPegawai::whereIn('id', $idPegawai)->orderBy('nama_lengkap')->get() as $pegawai) {
+            $sisa = $kuota;
+            $total = 0;
+            $isi = [$pegawai->nama_lengkap];
+            $daftar = $cuti->get($pegawai->id, collect())->values();
+            for ($i = 0; $i < $jumlahKolom; $i++) {
+                $c = $daftar->get($i);
+                if (! $c) {
+                    array_push($isi, '', '', '');
+
+                    continue;
+                }
+                $sisa = max(0, $sisa - (int) $c->lama_cuti);
+                $total += (int) $c->lama_cuti;
+                $totalKolom[$i] += (int) $c->lama_cuti;
+                $umrah = in_array($c->kategori_cuti_besar, PengajuanCuti::KATEGORI_HABISKAN_TAHUNAN, true) ? ' (Umrah)' : '';
+                array_push($isi, self::rentang($c->tanggal_mulai, $c->tanggal_selesai) . $umrah, (int) $c->lama_cuti, $sisa);
+            }
+            array_push($isi, $total, $sisa);
+            $totalSemua += $total;
+            $baris[] = $isi;
+        }
+
+        $akhir = [self::SEMUA_PEGAWAI];
+        foreach ($totalKolom as $t) {
+            array_push($akhir, '', $t ?: '', '');
+        }
+        array_push($akhir, $totalSemua, '');
+        $baris[] = $akhir;
+
+        return self::unduh("rekap-cuti-tahunan-{$tahun}", "Cuti Tahunan {$tahun}", $judul, $baris, [
+            'gayaBaris' => [count($baris) - 1 => XlsxWriter::GAYA_TOTAL],
+        ]);
+    }
+
+    /** Cuti besar: Nama (digabung) | Cuti Besar (kategori) | Tanggal | Total Hari — subtotal per pegawai & total semua pegawai. */
+    private static function cutiBesar(Builder $pengajuanTerlihat, int $tahun): BinaryFileResponse
+    {
+        $daftar = (clone $pengajuanTerlihat)->reorder()->with('dataPegawai')
+            ->where('status', PengajuanCuti::STATUS_APPROVED)->where('jenis_cuti', PengajuanCuti::JENIS_BESAR)
+            ->whereYear('tanggal_mulai', $tahun)->orderBy('tanggal_mulai')->orderBy('id')->get();
+
+        return self::rekapBergabung(
+            "rekap-cuti-besar-{$tahun}", "Cuti Besar {$tahun}",
+            ['Nama Pegawai', 'Cuti Besar', 'Tanggal Cuti', 'Total Hari'],
+            $daftar,
+            fn (PengajuanCuti $c) => [$c->kategoriBesarLabel() ?: 'Cuti Besar', self::rentang($c->tanggal_mulai, $c->tanggal_selesai), (float) $c->lama_cuti],
+            'Total Hari Cuti Besar',
+            fn (float $n) => self::angka($n),
+        );
+    }
+
+    // -------------------------------------------------------------- Lembur
+
+    /** Lembur: Nama (digabung) | Kegiatan | Tanggal & jam | Total Jam. Mengikuti filter halaman (mis. rentang tanggal lembur). */
+    public static function lembur(Builder $pengajuanTerlihat, Request $request): BinaryFileResponse
+    {
+        $daftar = (clone $pengajuanTerlihat)->reorder()->with('dataPegawai')
+            ->where('status', PengajuanLembur::STATUS_APPROVED)->orderBy('tanggal')->orderBy('jam_mulai')->orderBy('id')->get();
+
+        return self::rekapBergabung(
+            'rekap-lembur', 'Rekap Lembur',
+            ['Nama Pegawai', 'Lembur (Kegiatan)', 'Waktu Lembur', 'Total Jam Lembur'],
+            $daftar,
+            fn (PengajuanLembur $l) => [
+                $l->uraian_tugas,
+                self::tgl($l->tanggal) . ', ' . self::jam($l->jam_mulai) . ' - ' . self::jam($l->jam_selesai),
+                (float) $l->jumlah_jam,
+            ],
+            'Total Jam Lembur',
+            fn (float $n) => self::angka($n),
+        );
+    }
+
+    // ---------------------------------------------------------------- Izin
+
+    public static function izin(Builder $pengajuanTerlihat, Request $request): BinaryFileResponse
+    {
+        $jenis = array_key_exists((string) $request->query('rekap_jenis'), PengajuanIzinKeluar::JENIS) ? $request->query('rekap_jenis') : PengajuanIzinKeluar::JENIS_JAM;
+        $tahun = self::tahun($request);
+
+        $daftar = (clone $pengajuanTerlihat)->reorder()->with('dataPegawai.jadwalKerja')
+            ->where('status', PengajuanIzinKeluar::STATUS_APPROVED)->whereYear('tanggal', $tahun)
+            // Data lama tanpa jenis dianggap Izin Keluar.
+            ->where(fn ($q) => $jenis === PengajuanIzinKeluar::JENIS_JAM
+                ? $q->where('jenis', $jenis)->orWhereNull('jenis')
+                : $q->where('jenis', $jenis))
+            ->orderBy('tanggal')->orderBy('id')->get();
+
+        $alasan = fn (PengajuanIzinKeluar $i) => trim($i->keperluanLabel() . ($i->alasan ? ': ' . $i->alasan : ''));
+
+        return match ($jenis) {
+            PengajuanIzinKeluar::JENIS_HARIAN => self::rekapBergabung(
+                "rekap-izin-tidak-masuk-{$tahun}", "Izin Tidak Masuk {$tahun}",
+                ['Nama Pegawai', 'Izin (Alasan)', 'Izin Tidak Masuk', 'Total Hari Izin'],
+                $daftar,
+                fn (PengajuanIzinKeluar $i) => [$alasan($i), self::rentang($i->tanggal, $i->tanggalAkhir()), (float) ($i->lama_hari ?? 1)],
+                'Total Hari Izin Tidak Masuk',
+                fn (float $n) => self::angka($n),
+            ),
+            PengajuanIzinKeluar::JENIS_TELAT => self::rekapBergabung(
+                "rekap-izin-telat-masuk-{$tahun}", "Izin Telat Masuk {$tahun}",
+                ['Nama Pegawai', 'Izin (Alasan)', 'Izin Telat Masuk', 'Total Jam Izin Telat Masuk'],
+                $daftar,
+                function (PengajuanIzinKeluar $i) use ($alasan) {
+                    // Rentang telat = jam masuk menurut jadwal kerja pegawai → jam tiba.
+                    $masuk = $i->dataPegawai?->jadwalKerja?->jamPada($i->tanggal)['masuk'] ?? null;
+                    $tiba = self::jam($i->jam_kembali);
+                    $menit = $masuk ? self::selisihMenit($masuk, $tiba) : 0;
+
+                    return [$alasan($i), self::tgl($i->tanggal) . ', ' . ($masuk ? "{$masuk} - {$tiba}" : "tiba {$tiba} (jam kerja belum diatur)"), (float) $menit];
+                },
+                'Total Jam Izin Telat Masuk',
+                fn (float $n) => self::durasi((int) $n),
+            ),
+            default => self::rekapBergabung(
+                "rekap-izin-keluar-{$tahun}", "Izin Keluar {$tahun}",
+                ['Nama Pegawai', 'Izin (Alasan)', 'Izin Keluar', 'Total Jam Izin Keluar'],
+                $daftar,
+                function (PengajuanIzinKeluar $i) use ($alasan) {
+                    $keluar = self::jam($i->jam_keluar);
+                    $kembali = $i->jam_kembali === null ? null : self::jam($i->jam_kembali);
+
+                    return [
+                        $alasan($i),
+                        self::tgl($i->tanggal) . ', ' . $keluar . ' - ' . ($kembali ?? 'tidak kembali'),
+                        (float) ($kembali ? self::selisihMenit($keluar, $kembali) : 0),
+                    ];
+                },
+                'Total Jam Izin Keluar',
+                fn (float $n) => self::durasi((int) $n),
+            ),
+        };
+    }
+
+    // ------------------------------------------------------------ Penyusun
+
+    /**
+     * Susun lembar "nama digabung": tiap kejadian satu baris, lalu baris subtotal pegawai; paling bawah total semua pegawai.
+     * Kolom: A nama (digabung setinggi blok pegawai) | B & C dari $isi | D total ($format).
+     *
+     * @param  Collection<int, \Illuminate\Database\Eloquent\Model>  $daftar  kejadian (sudah terurut tanggal), punya relasi dataPegawai
+     * @param  callable(\Illuminate\Database\Eloquent\Model): array{0: string, 1: string, 2: float}  $isi  [kolom B, kolom C, nilai]
+     * @param  callable(float): string  $format  nilai → teks kolom Total
+     */
+    private static function rekapBergabung(string $namaFile, string $namaSheet, array $judul, Collection $daftar, callable $isi, string $labelSubtotal, callable $format): BinaryFileResponse
+    {
+        $baris = [];
+        $gabung = [];
+        $gayaBaris = [];
+        $gayaSel = [];
+        $totalSemua = 0.0;
+
+        $perPegawai = $daftar->groupBy('data_pegawai_id')
+            ->sortBy(fn (Collection $g) => mb_strtolower((string) $g->first()->dataPegawai?->nama_lengkap));
+
+        foreach ($perPegawai as $kejadian) {
+            $nama = $kejadian->first()->dataPegawai?->nama_lengkap ?? '-';
+            $awal = count($baris) + 2; // baris 1 = judul
+            $subtotal = 0.0;
+            foreach ($kejadian as $k) {
+                [$b, $c, $nilai] = $isi($k);
+                $baris[] = [count($baris) + 2 === $awal ? $nama : '', $b, $c, $format($nilai)];
+                $subtotal += $nilai;
+            }
+            $baris[] = ['', $labelSubtotal, '', $format($subtotal)];
+            $gayaBaris[count($baris) - 1] = XlsxWriter::GAYA_SUBTOTAL;
+            $akhir = count($baris) + 1;
+            $gabung[] = "A{$awal}:A{$akhir}";
+            $gayaSel["A{$awal}"] = XlsxWriter::GAYA_NAMA;
+            $totalSemua += $subtotal;
+        }
+
+        $baris[] = [self::SEMUA_PEGAWAI, $labelSubtotal, '', $format($totalSemua)];
+        $gayaBaris[count($baris) - 1] = XlsxWriter::GAYA_TOTAL;
+
+        return self::unduh($namaFile, $namaSheet, $judul, $baris, ['merges' => $gabung, 'gayaBaris' => $gayaBaris, 'gayaSel' => $gayaSel]);
+    }
+
+    private static function unduh(string $namaFile, string $namaSheet, array $judul, array $baris, array $opsi): BinaryFileResponse
+    {
+        return ExcelExporter::downloadMultiSheet(ExcelExporter::namaFile($namaFile), [
+            ['name' => $namaSheet, 'headers' => $judul, 'rows' => $baris, 'filter' => false, 'kosong' => ''] + $opsi,
+        ]);
+    }
+
+    /**
+     * Pegawai yang masuk rekap cuti tahunan: yang muncul di $pengajuanTerlihat (hak lihat & filter aktif). Pemegang hak
+     * "Lihat semua data pengajuan" juga mendapat pegawai aktif yang belum pernah cuti (sisa penuh), disaring kotak cari (q) & bagian.
+     *
+     * @return Collection<int, int>
+     */
+    private static function idPegawai(Builder $pengajuanTerlihat, Request $request): Collection
+    {
+        $id = (clone $pengajuanTerlihat)->reorder()->distinct()->pluck($pengajuanTerlihat->getModel()->qualifyColumn('data_pegawai_id'));
 
         $user = Auth::user();
         if ($user instanceof User && PengajuanWorkflow::lihatSemua($user)) {
@@ -149,13 +296,50 @@ class RekapPengajuanPegawai
                 ->when($bagian !== '', fn ($w) => $w->where('unit_kerja', $bagian)))
                 ->when($kata !== '', fn ($q) => $q->where(fn ($w) => $w->where('nama_lengkap', 'like', "%{$kata}%")->orWhere('nip', 'like', "%{$kata}%")))
                 ->pluck('id');
-            $idPegawai = $idPegawai->merge($aktif)->unique()->values();
+            $id = $id->merge($aktif)->unique()->values();
         }
 
-        $pengajuan = $model::whereIn('data_pegawai_id', $idPegawai)->whereYear($kolomTanggal, $tahun)->get()->groupBy('data_pegawai_id');
+        return $id;
+    }
 
-        return DataPegawai::with('kepegawaian')->whereIn('id', $idPegawai)->orderBy('nama_lengkap')->get()
-            ->map(fn (DataPegawai $p) => ['pegawai' => $p, 'pengajuan' => $pengajuan->get($p->id, collect())])
-            ->values();
+    // ------------------------------------------------------------- Format
+
+    /** "12 Jan 2026" (nama bulan sendiri agar tidak bergantung locale server). */
+    private static function tgl(CarbonInterface $t): string
+    {
+        return $t->format('j') . ' ' . self::BULAN[(int) $t->format('n')] . ' ' . $t->format('Y');
+    }
+
+    /** "12 Jan 2026" atau "12 Jan 2026 - 14 Jan 2026". */
+    private static function rentang(CarbonInterface $mulai, CarbonInterface $selesai): string
+    {
+        return $mulai->isSameDay($selesai) ? self::tgl($mulai) : self::tgl($mulai) . ' - ' . self::tgl($selesai);
+    }
+
+    private static function jam(?string $jam): string
+    {
+        return substr((string) $jam, 0, 5);
+    }
+
+    private static function selisihMenit(string $dari, string $sampai): int
+    {
+        $menit = fn (string $j) => ((int) substr($j, 0, 2)) * 60 + (int) substr($j, 3, 2);
+
+        return max(0, $menit($sampai) - $menit($dari));
+    }
+
+    /** 90 → "1 jam 30 menit". */
+    private static function durasi(int $menit): string
+    {
+        $j = intdiv($menit, 60);
+        $m = $menit % 60;
+
+        return $j && $m ? "{$j} jam {$m} menit" : ($j ? "{$j} jam" : "{$m} menit");
+    }
+
+    /** 2.5 → "2,5"; 3 → "3". */
+    private static function angka(float $n): string
+    {
+        return rtrim(rtrim(number_format($n, 2, ',', ''), '0'), ',');
     }
 }
