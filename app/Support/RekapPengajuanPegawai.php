@@ -38,19 +38,51 @@ class RekapPengajuanPegawai
     }
 
     /**
-     * Tahun yang punya data disetujui di $pengajuanTerlihat (terbaru dulu) untuk menu pilihan tahun; kosong → tahun berjalan.
+     * Tahun yang punya data disetujui di $pengajuanTerlihat (terbaru dulu) untuk menu pilihan tahun; kosong bila belum ada data.
+     * $saring: batasan tambahan (mis. hanya satu jenis), berupa Closure($query).
      *
      * @return list<int>
      */
-    public static function tahunTersedia(Builder $pengajuanTerlihat, string $kolomTanggal): array
+    public static function tahunTersedia(Builder $pengajuanTerlihat, string $kolomTanggal, ?\Closure $saring = null): array
     {
         $model = $pengajuanTerlihat->getModel();
         $kolom = $model->qualifyColumn($kolomTanggal);
-        $tahun = (clone $pengajuanTerlihat)->reorder()->where($model->qualifyColumn('status'), 'approved')
+
+        return (clone $pengajuanTerlihat)->reorder()->where($model->qualifyColumn('status'), 'approved')
+            ->when($saring, fn ($q) => $q->where($saring))
             ->selectRaw("YEAR({$kolom}) as tahun_rekap")->distinct()->pluck('tahun_rekap')
             ->filter()->map(fn ($t) => (int) $t)->sortDesc()->values()->all();
+    }
 
-        return $tahun ?: [now()->year];
+    /**
+     * Tahun tersedia per jenis cuti (sama dengan isi rekapnya: Umrah masuk Cuti Tahunan dan Cuti Besar).
+     *
+     * @return array<string, list<int>>
+     */
+    public static function tahunCuti(Builder $pengajuanTerlihat): array
+    {
+        return [
+            'tahunan' => self::tahunTersedia($pengajuanTerlihat, 'tanggal_mulai', fn ($q) => $q->where('jenis_cuti', PengajuanCuti::JENIS_TAHUNAN)
+                ->orWhereIn('kategori_cuti_besar', PengajuanCuti::KATEGORI_HABISKAN_TAHUNAN)),
+            'besar' => self::tahunTersedia($pengajuanTerlihat, 'tanggal_mulai', fn ($q) => $q->where('jenis_cuti', PengajuanCuti::JENIS_BESAR)),
+        ];
+    }
+
+    /**
+     * Tahun tersedia per jenis izin (data lama tanpa jenis dihitung Izin Keluar).
+     *
+     * @return array<string, list<int>>
+     */
+    public static function tahunIzin(Builder $pengajuanTerlihat): array
+    {
+        $hasil = [];
+        foreach (array_keys(PengajuanIzinKeluar::JENIS) as $jenis) {
+            $hasil[$jenis] = self::tahunTersedia($pengajuanTerlihat, 'tanggal', fn ($q) => $jenis === PengajuanIzinKeluar::JENIS_JAM
+                ? $q->where('jenis', $jenis)->orWhereNull('jenis')
+                : $q->where('jenis', $jenis));
+        }
+
+        return $hasil;
     }
 
     // ---------------------------------------------------------------- Cuti

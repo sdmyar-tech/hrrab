@@ -40,7 +40,7 @@ class IzinKeluarController extends Controller
         $hitungStatus = HitungStatus::dari($this->filteredQuery(FilterDaftar::semuaStatus($request, paksa: true)));
 
         // Pilihan tahun menu Ekspor Rekap: hanya tahun yang punya izin disetujui di data yang boleh dilihat.
-        $tahunRekap = RekapPengajuanPegawai::tahunTersedia($this->dasar($request), 'tanggal');
+        $tahunRekap = RekapPengajuanPegawai::tahunIzin($this->dasar($request));
 
         return view('admin.izin-keluar.index', compact('izinKeluars', 'bidangTabs', 'hitungStatus', 'filter', 'tahunRekap') + $urut);
     }

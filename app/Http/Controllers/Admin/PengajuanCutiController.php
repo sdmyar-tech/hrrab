@@ -41,7 +41,7 @@ class PengajuanCutiController extends Controller
         $hitungStatus = HitungStatus::dari($this->filteredQuery(FilterDaftar::semuaStatus($request, paksa: true)));
 
         // Pilihan tahun menu Ekspor Rekap: hanya tahun yang punya cuti disetujui di data yang boleh dilihat.
-        $tahunRekap = RekapPengajuanPegawai::tahunTersedia($this->dasar($request), 'tanggal_mulai');
+        $tahunRekap = RekapPengajuanPegawai::tahunCuti($this->dasar($request));
 
         return view('admin.pengajuan-cuti.index', compact('pengajuanCutis', 'bidangTabs', 'hitungStatus', 'filter', 'tahunRekap') + $urut);
     }
