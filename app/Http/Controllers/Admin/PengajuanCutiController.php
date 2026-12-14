@@ -94,7 +94,7 @@ class PengajuanCutiController extends Controller
     /** Rekap per pegawai (sisa cuti, terpakai, jumlah pengajuan) untuk satu tahun; pegawai mengikuti hak lihat & filter aktif. */
     public function exportRekap(Request $request): BinaryFileResponse
     {
-        return RekapPengajuanPegawai::cuti($this->filteredQuery(FilterDaftar::semuaStatus($request)), RekapPengajuanPegawai::tahun($request));
+        return RekapPengajuanPegawai::cuti($this->filteredQuery(FilterDaftar::semuaStatus($request)), $request);
     }
 
     /** @return list<int> pengajuan di daftar ini yang menunggu persetujuan pengguna */

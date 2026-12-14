@@ -83,7 +83,7 @@ class IzinKeluarController extends Controller
     /** Rekap per pegawai (izin keluar/telat/tidak masuk) untuk satu tahun; pegawai mengikuti hak lihat & filter aktif. */
     public function exportRekap(Request $request): BinaryFileResponse
     {
-        return RekapPengajuanPegawai::izin($this->filteredQuery(FilterDaftar::semuaStatus($request)), RekapPengajuanPegawai::tahun($request));
+        return RekapPengajuanPegawai::izin($this->filteredQuery(FilterDaftar::semuaStatus($request)), $request);
     }
 
     /** @return list<int> pengajuan di daftar ini yang menunggu persetujuan pengguna */

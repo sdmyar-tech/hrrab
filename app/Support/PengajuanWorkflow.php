@@ -480,13 +480,19 @@ class PengajuanWorkflow
             : self::levelLabel($pengajuan->current_level);
     }
 
+    /** Melihat pengajuan SEMUA pegawai & bagian: Admin, Pembina, atau pemegang hak "Lihat semua data pengajuan". */
+    public static function lihatSemua(User $viewer): bool
+    {
+        return in_array($viewer->role, [User::ROLE_PEMBINA, User::ROLE_ADMIN], true) || $viewer->can(Izin::PENGAJUAN_REPORT_ALL);
+    }
+
     /**
      * Batasi daftar pengajuan yang terlihat sesuai tingkatan/divisi $viewer,
      * ditambah pengajuan tangga alur yang menunggu / pernah disetujui $viewer.
      */
     public static function scopeVisibleTo(Builder $query, User $viewer): Builder
     {
-        if (in_array($viewer->role, [User::ROLE_PEMBINA, User::ROLE_ADMIN], true)) {
+        if (self::lihatSemua($viewer)) {
             return $query;
         }
         $tangga = TanggaAlurWorkflow::idTerlihat($query->getModel(), $viewer);

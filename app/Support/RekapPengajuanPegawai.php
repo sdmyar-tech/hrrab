@@ -6,8 +6,10 @@ use App\Models\DataPegawai;
 use App\Models\PengajuanCuti;
 use App\Models\PengajuanIzinKeluar;
 use App\Models\PengajuanLembur;
+use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Collection;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
@@ -32,9 +34,10 @@ class RekapPengajuanPegawai
         return [now()->year, now()->year - 1, now()->year - 2];
     }
 
-    public static function cuti(Builder $pengajuanTerlihat, int $tahun): BinaryFileResponse
+    public static function cuti(Builder $pengajuanTerlihat, Request $request): BinaryFileResponse
     {
-        $baris = self::perPegawai($pengajuanTerlihat, PengajuanCuti::class, 'tanggal_mulai', $tahun)->map(function (array $p) {
+        $tahun = self::tahun($request);
+        $baris = self::perPegawai($pengajuanTerlihat, PengajuanCuti::class, 'tanggal_mulai', $tahun, $request)->map(function (array $p) {
             /** @var Collection<int, PengajuanCuti> $cuti */
             $cuti = $p['pengajuan'];
             $disetujui = $cuti->where('status', PengajuanCuti::STATUS_APPROVED);
@@ -66,9 +69,10 @@ class RekapPengajuanPegawai
         ], $baris, "Rekap Cuti {$tahun}");
     }
 
-    public static function lembur(Builder $pengajuanTerlihat, int $tahun): BinaryFileResponse
+    public static function lembur(Builder $pengajuanTerlihat, Request $request): BinaryFileResponse
     {
-        $baris = self::perPegawai($pengajuanTerlihat, PengajuanLembur::class, 'tanggal', $tahun)->map(function (array $p) {
+        $tahun = self::tahun($request);
+        $baris = self::perPegawai($pengajuanTerlihat, PengajuanLembur::class, 'tanggal', $tahun, $request)->map(function (array $p) {
             /** @var Collection<int, PengajuanLembur> $lembur */
             $lembur = $p['pengajuan'];
             $disetujui = $lembur->where('status', PengajuanLembur::STATUS_APPROVED);
@@ -90,9 +94,10 @@ class RekapPengajuanPegawai
         ], $baris, "Rekap Lembur {$tahun}");
     }
 
-    public static function izin(Builder $pengajuanTerlihat, int $tahun): BinaryFileResponse
+    public static function izin(Builder $pengajuanTerlihat, Request $request): BinaryFileResponse
     {
-        $baris = self::perPegawai($pengajuanTerlihat, PengajuanIzinKeluar::class, 'tanggal', $tahun)->map(function (array $p) {
+        $tahun = self::tahun($request);
+        $baris = self::perPegawai($pengajuanTerlihat, PengajuanIzinKeluar::class, 'tanggal', $tahun, $request)->map(function (array $p) {
             /** @var Collection<int, PengajuanIzinKeluar> $izin */
             $izin = $p['pengajuan'];
             $disetujui = $izin->where('status', PengajuanIzinKeluar::STATUS_APPROVED);
@@ -126,13 +131,26 @@ class RekapPengajuanPegawai
 
     /**
      * Pegawai di $pengajuanTerlihat (query yang sudah disaring hak lihat & filter) beserta SEMUA pengajuannya pada $tahun.
+     * Pemegang hak "Lihat semua data pengajuan" juga mendapat pegawai aktif yang belum pernah mengajukan (sisa cuti penuh),
+     * disaring oleh kotak cari (q) dan pilihan bagian saja; filter status/tanggal tidak berlaku untuk daftar pegawainya.
      *
      * @param  class-string<\Illuminate\Database\Eloquent\Model>  $model
      * @return Collection<int, array{pegawai: DataPegawai, pengajuan: Collection}>
      */
-    private static function perPegawai(Builder $pengajuanTerlihat, string $model, string $kolomTanggal, int $tahun): Collection
+    private static function perPegawai(Builder $pengajuanTerlihat, string $model, string $kolomTanggal, int $tahun, Request $request): Collection
     {
         $idPegawai = (clone $pengajuanTerlihat)->reorder()->distinct()->pluck($pengajuanTerlihat->getModel()->qualifyColumn('data_pegawai_id'));
+
+        $user = Auth::user();
+        if ($user instanceof User && PengajuanWorkflow::lihatSemua($user)) {
+            $kata = trim((string) $request->query('q'));
+            $bagian = (string) $request->query('bagian');
+            $aktif = DataPegawai::whereHas('kepegawaian', fn ($q) => $q->where('status_rekrutmen', 'Aktif')
+                ->when($bagian !== '', fn ($w) => $w->where('unit_kerja', $bagian)))
+                ->when($kata !== '', fn ($q) => $q->where(fn ($w) => $w->where('nama_lengkap', 'like', "%{$kata}%")->orWhere('nip', 'like', "%{$kata}%")))
+                ->pluck('id');
+            $idPegawai = $idPegawai->merge($aktif)->unique()->values();
+        }
 
         $pengajuan = $model::whereIn('data_pegawai_id', $idPegawai)->whereYear($kolomTanggal, $tahun)->get()->groupBy('data_pegawai_id');
 

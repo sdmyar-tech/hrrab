@@ -23,6 +23,8 @@ class Izin
 
     public const PENGAJUAN_REPORT = 'pengajuan.report';
 
+    public const PENGAJUAN_REPORT_ALL = 'pengajuan.report_all';
+
     // Kepegawaian
     public const PEGAWAI_VIEW = 'pegawai.view';
 
@@ -100,6 +102,7 @@ class Izin
             self::PENGAJUAN_APPROVE => ['Menyetujui pengajuan', 'Membuka daftar persetujuan. Tahap yang bisa disetujui tetap mengikuti Tangga Alur / alur jabatan.'],
             self::PENGAJUAN_APPROVE_GM => ['Menyetujui tahap GM', 'Boleh menyetujui di tahap GM (dan tahap kepala bila bagian tanpa kepala). Hanya berlaku untuk akun ber-role GM.'],
             self::PENGAJUAN_REPORT => ['Lihat data pengajuan', 'Melihat daftar & rekap cuti, lembur, izin sesuai cakupan unit.'],
+            self::PENGAJUAN_REPORT_ALL => ['Lihat semua data pengajuan', 'Melengkapi "Lihat data pengajuan": cakupan jadi semua pegawai & semua bagian (tanpa batas unit), dan rekap ekspor memuat semua pegawai aktif.'],
         ]],
         'Kepegawaian' => ['bi-people', [
             self::PEGAWAI_VIEW => ['Lihat data pegawai', 'Membuka daftar & detail pegawai.'],
@@ -153,7 +156,7 @@ class Izin
      */
     public const BAWAAN_ROLE = [
         User::ROLE_PEMBINA => [
-            self::PENGAJUAN_REPORT, self::PEGAWAI_VIEW, self::EVALUASI_VIEW_ALL, self::SP_VIEW_ALL,
+            self::PENGAJUAN_REPORT, self::PENGAJUAN_REPORT_ALL, self::PEGAWAI_VIEW, self::EVALUASI_VIEW_ALL, self::SP_VIEW_ALL,
             self::REKRUTMEN_VIEW, self::FORMASI_VIEW_ALL,
         ],
         User::ROLE_GM => [
