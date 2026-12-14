@@ -11,9 +11,6 @@
     <div class="container-fluid">
         <x-page-header title="Import Data Mesin" eyebrow="Absensi"
             subtitle="Unggah file dari flashdisk mesin absen. Data dicek dulu sebelum disimpan, dan aman diimport berulang.">
-            <x-slot:actions>
-                @include('partials.tombol-ekspor', ['eksporRoute' => 'admin.absensi.import.export', 'eksporTeks' => 'Ekspor Riwayat'])
-            </x-slot:actions>
         </x-page-header>
 
         @include('admin.absensi._nav')
@@ -92,6 +89,9 @@
         </div>
 
         <x-card :padding="false" title="Riwayat Import" icon="bi-clock-history" subtitle="File mesin yang sudah disimpan, terbaru di atas.">
+            <x-slot:actions>
+                @include('partials.tombol-ekspor', ['eksporRoute' => 'admin.absensi.import.export', 'eksporTeks' => 'Ekspor Riwayat'])
+            </x-slot:actions>
             <x-table caption="Riwayat import file mesin" sticky striped>
                 <x-slot:head>
                     <tr>

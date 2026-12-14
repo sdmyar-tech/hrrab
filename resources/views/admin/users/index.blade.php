@@ -18,7 +18,6 @@
     <div class="container-fluid">
         <x-page-header title="Kelola Akun" eyebrow="Sistem" subtitle="Akun untuk masuk ke HRRAB: nama, email, role, dan kata sandi.">
             <x-slot:actions>
-                @include('partials.tombol-ekspor', ['eksporRoute' => 'admin.users.export'])
                 <x-button :href="route('admin.users.create')" icon="bi-plus-lg">Tambah Akun</x-button>
             </x-slot:actions>
         </x-page-header>
@@ -32,7 +31,11 @@
         </section>
 
         <x-card :padding="false" aria-label="Daftar akun">
-            <x-filter-bar :filter="$filter" :count="$users->total()" unit="akun" />
+            <x-filter-bar :filter="$filter" :count="$users->total()" unit="akun">
+                <x-slot:ekspor>
+                    @include('partials.tombol-ekspor', ['eksporRoute' => 'admin.users.export'])
+                </x-slot:ekspor>
+            </x-filter-bar>
 
             <x-table caption="Daftar akun" sticky striped scroll>
                 <x-slot:head>

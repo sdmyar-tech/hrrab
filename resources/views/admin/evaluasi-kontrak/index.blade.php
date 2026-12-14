@@ -13,9 +13,6 @@
     <div class="container-fluid">
         <x-page-header title="Evaluasi Kontrak" eyebrow="Kepegawaian"
             subtitle="Sebulan sebelum kontrak habis, kepala bagian menilai dan memberi rekomendasi; Kepala SDM memberi keputusan akhir.">
-            <x-slot:actions>
-                @include('partials.tombol-ekspor', ['eksporRoute' => 'admin.evaluasi-kontrak.export', 'eksporParam' => ['tab' => $tab]])
-            </x-slot:actions>
         </x-page-header>
 
         <x-card :padding="false" aria-label="Daftar evaluasi kontrak">
@@ -26,6 +23,9 @@
                             :icon="$ikonTab[$kode] ?? null" :count="$jumlahTab[$kode]">{{ $label }}</x-chip>
                     @endforeach
                 </x-slot:chips>
+                <x-slot:ekspor>
+                    @include('partials.tombol-ekspor', ['eksporRoute' => 'admin.evaluasi-kontrak.export', 'eksporParam' => ['tab' => $tab]])
+                </x-slot:ekspor>
             </x-filter-bar>
 
             <x-table caption="Daftar evaluasi kontrak" sticky striped scroll>

@@ -12,7 +12,6 @@
         <x-page-header title="Surat Peringatan" eyebrow="Kepegawaian"
             subtitle="Tiap SP berlaku 6 bulan. Pelanggaran saat SP masih berlaku naik tingkat: SP1 → SP2 → SP3 (maksimal 3). Setelah masa berlaku habis, mulai lagi dari SP1.">
             <x-slot:actions>
-                @include('partials.tombol-ekspor', ['eksporRoute' => 'admin.surat-peringatan.export', 'eksporParam' => ['bulan' => $bulan->format('Y-m')]])
                 @if ($pegawai->isNotEmpty())
                     <x-button variant="danger" icon="bi-exclamation-octagon" data-bs-toggle="modal" data-bs-target="#modalBeriSp">Beri SP</x-button>
                 @endif
@@ -29,6 +28,9 @@
                         @endforeach
                     </span>
                 </x-slot:summary>
+                <x-slot:ekspor>
+                    @include('partials.tombol-ekspor', ['eksporRoute' => 'admin.surat-peringatan.export', 'eksporParam' => ['bulan' => $bulan->format('Y-m')]])
+                </x-slot:ekspor>
             </x-filter-bar>
 
             <x-table caption="Daftar surat peringatan" sticky striped scroll>

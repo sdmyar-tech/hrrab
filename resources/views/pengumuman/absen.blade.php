@@ -18,7 +18,6 @@
             :subtitle="$pengumuman->absenJendelaLabel() . ($pengumuman->lokasi ? ' · ' . \App\Support\Lokasi::label($pengumuman->lokasi) : '')">
             <x-badge :tone="$faseTone" size="lg" :dot="$fase === 'buka'">{{ $faseLabel }}</x-badge>
             <x-slot:actions>
-                @include('partials.tombol-ekspor', ['eksporRoute' => 'pengumuman.absen.export', 'eksporParam' => ['pengumuman' => $pengumuman]])
                 <x-button :href="route('pengumuman.edit', $pengumuman)" variant="secondary" icon="bi-pencil" title="Ubah waktu atau peserta">Ubah</x-button>
                 @if ($fase !== 'tutup')
                     <form action="{{ route('pengumuman.absen.ingatkan', $pengumuman) }}" method="POST" class="m-0"
@@ -66,6 +65,7 @@
                             <option value="{{ $k }}" @selected($urut === $k)>{{ $l }}</option>
                         @endforeach
                     </select>
+                    @include('partials.tombol-ekspor', ['eksporRoute' => 'pengumuman.absen.export', 'eksporParam' => ['pengumuman' => $pengumuman]])
                 </div>
             </form>
 

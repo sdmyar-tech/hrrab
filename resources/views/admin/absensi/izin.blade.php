@@ -18,7 +18,6 @@
         <x-page-header title="Izin Telat & Pulang Cepat" eyebrow="Absensi"
             subtitle="Beri kelonggaran pada hari tertentu (mis. hujan deras). Yang datang dalam batas izin dicatat Telat Izin, bukan Telat.">
             <x-slot:actions>
-                @include('partials.tombol-ekspor', ['eksporRoute' => 'admin.absensi.izin.export', 'eksporParam' => ['bulan' => $bulan->format('Y-m')]])
                 <x-button icon="bi-plus-lg" data-bs-toggle="modal" data-bs-target="#modalIzin">Beri Izin</x-button>
             </x-slot:actions>
         </x-page-header>
@@ -53,7 +52,11 @@
         </section>
 
         <x-card :padding="false" aria-label="Daftar izin {{ $bulan->translatedFormat('F Y') }}">
-            <x-filter-bar :filter="$filter" :per-halaman="false" :count="$izins->count()" unit="izin" />
+            <x-filter-bar :filter="$filter" :per-halaman="false" :count="$izins->count()" unit="izin">
+                <x-slot:ekspor>
+                    @include('partials.tombol-ekspor', ['eksporRoute' => 'admin.absensi.izin.export', 'eksporParam' => ['bulan' => $bulan->format('Y-m')]])
+                </x-slot:ekspor>
+            </x-filter-bar>
 
             <x-table caption="Daftar izin telat dan pulang cepat" id="tabelIzin" sticky striped scroll>
                 <x-slot:head>

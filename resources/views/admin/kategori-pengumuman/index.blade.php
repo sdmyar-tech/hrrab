@@ -8,14 +8,17 @@
         <x-page-header title="Master Kategori Pengumuman" eyebrow="Sistem"
             subtitle="Jenis pengumuman beserta ikon dan warnanya. Kategori menjadi pilihan di form pengumuman dan saringan daftar.">
             <x-slot:actions>
-                @include('partials.tombol-ekspor', ['eksporRoute' => 'admin.kategori-pengumuman.export'])
                 <x-button icon="bi-plus-lg" data-bs-toggle="modal" data-bs-target="#modalTambahKategori">Tambah Kategori</x-button>
             </x-slot:actions>
         </x-page-header>
 
         <x-card :padding="false" aria-label="Daftar kategori pengumuman">
             <x-filter-bar target="#kp-daftar" search="Cari kategori, contoh: Kajian" search-label="Cari kategori menurut nama atau kode"
-                :count="$kategori->count()" unit="kategori" />
+                :count="$kategori->count()" unit="kategori">
+                <x-slot:ekspor>
+                    @include('partials.tombol-ekspor', ['eksporRoute' => 'admin.kategori-pengumuman.export'])
+                </x-slot:ekspor>
+            </x-filter-bar>
 
             <x-table caption="Daftar kategori pengumuman" id="kp-daftar" sticky striped scroll>
                 <x-slot:head>

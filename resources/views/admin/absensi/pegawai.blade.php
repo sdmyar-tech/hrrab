@@ -29,8 +29,6 @@
             <x-badge :tone="$pegawai->finger_id ? 'neutral' : 'warning'" :icon="$ik['mesin']">ID mesin {{ $pegawai->finger_id ?? 'belum ada' }}</x-badge>
             <x-badge :tone="$pegawai->jadwalKerja ? 'neutral' : 'warning'" icon="bi-clock">{{ $pegawai->jadwalKerja ? 'Jam kerja ' . $pegawai->jadwalKerja->ringkas() : 'Jam kerja belum diatur' }}</x-badge>
             <x-slot:actions>
-                @include('partials.tombol-ekspor', ['eksporRoute' => 'admin.absensi.pegawai.export',
-                    'eksporParam' => ['pegawai' => $pegawai, 'dari' => $dari->toDateString(), 'sampai' => $sampai->toDateString()]])
                 @if ($bisaKelola)
                     <x-button variant="secondary" :href="route('admin.absensi.pengaturan', ['q' => $pegawai->nip ?: $pegawai->nama_lengkap])" :icon="$ik['pengaturan']">Ubah Jam Kerja</x-button>
                 @endif
@@ -87,6 +85,10 @@
                     <p class="hr-filter-bar-jumlah" aria-live="polite"><strong data-jumlah-hari>{{ $jumlahKat('kerja') }}</strong> tanggal ditampilkan</p>
                     <x-button variant="ghost" size="sm" icon="bi-arrow-down-up" class="ms-auto" data-balik-urut title="Balik urutan tanggal"><span>Terbaru dulu</span></x-button>
                 </x-slot:summary>
+                <x-slot:ekspor>
+                    @include('partials.tombol-ekspor', ['eksporRoute' => 'admin.absensi.pegawai.export',
+                        'eksporParam' => ['pegawai' => $pegawai, 'dari' => $dari->toDateString(), 'sampai' => $sampai->toDateString()]])
+                </x-slot:ekspor>
             </x-filter-bar>
             <x-table caption="Rincian absensi per hari" sticky striped scroll>
                 <x-slot:head>

@@ -2078,7 +2078,9 @@ html[data-theme="dark"] .notif-item.is-baru { background: rgba(240, 138, 140, .0
 .hr-filter-bar-ringkas { display: flex; flex-wrap: wrap; align-items: center; gap: var(--hr-space-2) var(--hr-space-3); min-height: var(--hr-control-sm); }
 .hr-filter-bar-jumlah { margin: 0; font-size: var(--hr-text-sm); color: var(--admin-muted); }
 .hr-filter-bar-jumlah strong { color: var(--admin-heading); font-weight: var(--hr-weight-semibold); font-variant-numeric: tabular-nums; }
-.hr-filter-reset { margin-left: auto; }
+.hr-filter-reset:last-child { margin-left: auto; }
+/* Tombol ekspor menempel di ujung kanan baris ringkasan (tepat di atas tabel). */
+.hr-filter-bar-ekspor { margin-left: auto; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--hr-space-2); }
 .hr-filter-cari .input-group-text { background: var(--admin-surface); color: var(--admin-muted); border-right: 0; padding-right: var(--hr-space-1); }
 /* Jarak teks dari ikon cari (sebelumnya 0 sehingga huruf menempel ke ikon). */
 .hr-filter-cari .form-control { border-left: 0; padding-left: var(--hr-space-2); }

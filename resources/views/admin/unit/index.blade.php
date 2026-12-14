@@ -10,7 +10,6 @@
         <x-page-header title="Bagian & Koordinator" eyebrow="Kepegawaian"
             subtitle="Daftar bagian dan koordinatornya. Koordinator dari bagian lain otomatis dicatat sebagai rangkap di Mutasi & Rangkap.">
             <x-slot:actions>
-                @include('partials.tombol-ekspor', ['eksporRoute' => 'admin.unit.export'])
                 <x-button :href="route('admin.penugasan.index')" variant="secondary" icon="bi-arrow-left-right">Mutasi &amp; Rangkap</x-button>
                 @if ($bisaKelola)
                     <x-button icon="bi-plus-lg" data-bs-toggle="modal" data-bs-target="#modalTambahUnit">Tambah Bagian</x-button>
@@ -27,7 +26,11 @@
 
         <x-card :padding="false" aria-label="Daftar bagian">
             <x-filter-bar target="#un-daftar" search="Cari bagian, contoh: SDM atau Siti" search-label="Cari bagian menurut nama bagian atau koordinator"
-                :count="$units->count()" unit="bagian" />
+                :count="$units->count()" unit="bagian">
+                <x-slot:ekspor>
+                    @include('partials.tombol-ekspor', ['eksporRoute' => 'admin.unit.export'])
+                </x-slot:ekspor>
+            </x-filter-bar>
 
             <x-table caption="Daftar bagian dan koordinator" id="un-daftar" sticky striped scroll>
                 <x-slot:head>

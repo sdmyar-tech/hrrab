@@ -15,7 +15,6 @@
         <x-page-header title="Master Jabatan" eyebrow="Sistem"
             subtitle="Satu daftar untuk semua pilihan jabatan: data pegawai, mutasi, lowongan, formasi, dan kandidat. Ganti nama otomatis memperbarui semua data.">
             <x-slot:actions>
-                @include('partials.tombol-ekspor', ['eksporRoute' => 'admin.jabatan.export'])
                 <x-button icon="bi-plus-lg" data-bs-toggle="modal" data-bs-target="#modalTambahJabatan">Tambah Jabatan</x-button>
             </x-slot:actions>
         </x-page-header>
@@ -44,6 +43,9 @@
                 <x-slot:summary>
                     <p class="hr-filter-bar-jumlah" aria-live="polite">Menampilkan <strong id="jb-tampil">{{ $total }}</strong> dari {{ $total }} jabatan</p>
                 </x-slot:summary>
+                <x-slot:ekspor>
+                    @include('partials.tombol-ekspor', ['eksporRoute' => 'admin.jabatan.export'])
+                </x-slot:ekspor>
             </x-filter-bar>
 
             <x-table caption="Daftar jabatan" id="jb-daftar" sticky striped scroll>

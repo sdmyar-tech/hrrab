@@ -11,9 +11,6 @@
 <main class="dashboard-content">
     <div class="container-fluid">
         <x-page-header title="Pengajuan Cuti" eyebrow="Pengajuan Saya" subtitle="Ajukan cuti tahunan atau cuti alasan penting, lalu pantau persetujuannya.">
-            <x-slot:actions>
-                @include('partials.tombol-ekspor', ['eksporRoute' => 'pegawai.pengajuan-cuti.export'])
-            </x-slot:actions>
         </x-page-header>
 
         {{-- ============ Ringkasan saldo ============ --}}
@@ -160,7 +157,11 @@
         <section class="hr-section">
             <x-card title="Riwayat Pengajuan Cuti" icon="bi-clock-history" :padding="false">
                 @if ($riwayatSemua->isNotEmpty())
-                    <x-filter-bar :filter="$filter" :count="$riwayat->total()" unit="pengajuan" />
+                    <x-filter-bar :filter="$filter" :count="$riwayat->total()" unit="pengajuan">
+                        <x-slot:ekspor>
+                            @include('partials.tombol-ekspor', ['eksporRoute' => 'pegawai.pengajuan-cuti.export'])
+                        </x-slot:ekspor>
+                    </x-filter-bar>
                 @endif
                 <x-table caption="Riwayat pengajuan cuti" striped scroll>
                     <x-slot:head>

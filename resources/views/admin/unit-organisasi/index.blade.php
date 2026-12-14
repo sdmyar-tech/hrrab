@@ -10,7 +10,6 @@
         <x-page-header title="Master Unit" eyebrow="Kepegawaian"
             subtitle="Unit membawahi beberapa bagian; unit pegawai terisi otomatis dari bagiannya. Tanpa koordinator; persetujuan tetap mengikuti Bagian.">
             <x-slot:actions>
-                @include('partials.tombol-ekspor', ['eksporRoute' => 'admin.master-unit.export'])
                 <x-button :href="route('admin.unit.index')" variant="secondary" icon="bi-buildings">Bagian &amp; Koordinator</x-button>
                 <x-button icon="bi-plus-lg" data-bs-toggle="modal" data-bs-target="#modalTambahUnitOrg">Tambah Unit</x-button>
             </x-slot:actions>
@@ -22,7 +21,11 @@
 
         <x-card :padding="false" aria-label="Daftar unit">
             <x-filter-bar target="#uo-daftar" search="Cari unit, contoh: TK" search-label="Cari unit menurut nama atau keterangan"
-                :count="$unit->count()" unit="unit" />
+                :count="$unit->count()" unit="unit">
+                <x-slot:ekspor>
+                    @include('partials.tombol-ekspor', ['eksporRoute' => 'admin.master-unit.export'])
+                </x-slot:ekspor>
+            </x-filter-bar>
 
             <x-table caption="Daftar unit" id="uo-daftar" sticky striped scroll>
                 <x-slot:head>

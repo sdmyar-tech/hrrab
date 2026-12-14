@@ -12,9 +12,6 @@
     <div class="container-fluid">
         <x-page-header title="Izin" eyebrow="Pengajuan Saya"
             subtitle="Izin keluar (dengan tiket untuk security), izin telat masuk, atau izin tidak masuk sehari atau lebih.">
-            <x-slot:actions>
-                @include('partials.tombol-ekspor', ['eksporRoute' => 'pegawai.izin-keluar.export', 'eksporTeks' => 'Ekspor Riwayat'])
-            </x-slot:actions>
         </x-page-header>
 
         {{-- ============ Ringkasan ============ --}}
@@ -131,7 +128,11 @@
         <section class="hr-section">
             <x-card title="Riwayat Izin" icon="bi-clock-history" :padding="false">
                 @if ($riwayatSemua->isNotEmpty())
-                    <x-filter-bar :filter="$filter" :count="$riwayat->total()" unit="izin" />
+                    <x-filter-bar :filter="$filter" :count="$riwayat->total()" unit="izin">
+                        <x-slot:ekspor>
+                            @include('partials.tombol-ekspor', ['eksporRoute' => 'pegawai.izin-keluar.export', 'eksporTeks' => 'Ekspor Riwayat'])
+                        </x-slot:ekspor>
+                    </x-filter-bar>
                 @endif
                 <x-table caption="Riwayat izin" striped scroll>
                     <x-slot:head>

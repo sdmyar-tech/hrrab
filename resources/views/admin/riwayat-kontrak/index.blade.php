@@ -12,9 +12,6 @@
     <div class="container-fluid">
         <x-page-header title="Riwayat Kontrak" eyebrow="Kepegawaian"
             subtitle="Catat kontrak tiap pegawai: Masa Training, PKWT 1, PKWT 2, sampai PKWTT. Dipakai untuk menghitung “kontrak ke-berapa” di Evaluasi Kontrak.">
-            <x-slot:actions>
-                @include('partials.tombol-ekspor', ['eksporRoute' => 'admin.riwayat-kontrak.export', 'eksporParam' => $paramFilter])
-            </x-slot:actions>
         </x-page-header>
 
         <x-card :padding="false" aria-label="Daftar riwayat kontrak pegawai">
@@ -25,6 +22,9 @@
                             :icon="$ikonTab[$kode]" :count="$jumlahTab[$kode]">{{ $label }}</x-chip>
                     @endforeach
                 </x-slot:chips>
+                <x-slot:ekspor>
+                    @include('partials.tombol-ekspor', ['eksporRoute' => 'admin.riwayat-kontrak.export', 'eksporParam' => $paramFilter])
+                </x-slot:ekspor>
             </x-filter-bar>
 
             <x-table caption="Daftar riwayat kontrak pegawai" sticky striped scroll>

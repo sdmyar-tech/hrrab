@@ -11,7 +11,8 @@
         </x-filter-bar>
     Klien (tanpa muat ulang, baris [data-cari] di dalam target):
         <x-filter-bar target="#daftar-unit" search="Cari unit, contoh: TK" :count="$unit->count()" unit="unit" />
-    Slot opsional: chips (baris chip saring cepat), hidden (input tersembunyi), summary (isi tambahan di baris ringkasan).
+    Slot opsional: chips (baris chip saring cepat), hidden (input tersembunyi), summary (isi tambahan di baris ringkasan),
+    ekspor (tombol unduh Excel di ujung kanan baris ringkasan, tepat di atas tabel — bukan di kepala halaman).
     search-id: id kotak cari (untuk skrip halaman sendiri; tanpa target maka tidak memakai data-saring global).
 --}}
 @props([
@@ -92,7 +93,7 @@
     @isset($chips)
         <div class="hr-filter-bar-chips" role="group" aria-label="Saring cepat">{{ $chips }}</div>
     @endisset
-    @if ($count !== null || isset($summary))
+    @if ($count !== null || isset($summary) || isset($ekspor))
         <div class="hr-filter-bar-ringkas">
             @if ($count !== null)
                 <p class="hr-filter-bar-jumlah" aria-live="polite">
@@ -114,6 +115,7 @@
             @if ($filtered && $reset)
                 <a href="{{ $reset }}" class="btn btn-ghost btn-sm hr-filter-reset"><i class="bi bi-x-circle" aria-hidden="true"></i>Reset filter</a>
             @endif
+            @isset($ekspor)<div class="hr-filter-bar-ekspor">{{ $ekspor }}</div>@endisset
         </div>
     @endif
 </{{ $tag }}>

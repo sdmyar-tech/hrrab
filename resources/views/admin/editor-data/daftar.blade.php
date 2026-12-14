@@ -13,7 +13,6 @@
                 </div>
             </div>
             <div class="heading-actions">
-                @include('partials.tombol-ekspor', ['eksporRoute' => 'admin.data.export', 'eksporParam' => ['entitas' => $entitas]])
                 @if ($k['tambah'] ?? true)
                     <a href="{{ route('admin.data.create', [$entitas, 'kembali' => request()->fullUrl()]) }}" class="btn btn-primary"><i class="bi bi-plus-lg me-1"></i>Tambah Data</a>
                 @endif
@@ -34,6 +33,7 @@
                 @include('partials.daftar-ringkas', [
                     'ringkasJumlah' => $baris->total(), 'ringkasSatuan' => 'data',
                     'ringkasFilter' => request()->filled('q') || \App\Support\FilterTanggal::aktif(request()), 'ringkasReset' => route('admin.data.daftar', $entitas),
+                    'ringkasEkspor' => view('partials.tombol-ekspor', ['eksporRoute' => 'admin.data.export', 'eksporParam' => ['entitas' => $entitas]])->render(),
                 ])
             </form>
 

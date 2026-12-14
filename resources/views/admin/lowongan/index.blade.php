@@ -27,7 +27,6 @@
     <div class="container-fluid">
         <x-page-header title="Lowongan Rekrutmen" eyebrow="Rekrutmen" subtitle="Kelola & publikasikan lowongan yang terbit dari pengajuan formasi.">
             <x-slot:actions>
-                @include('partials.tombol-ekspor', ['eksporRoute' => 'admin.lowongan.export'])
                 <x-button :href="route('admin.lowongan.create')" icon="bi-plus-lg">Buat Lowongan</x-button>
             </x-slot:actions>
         </x-page-header>
@@ -47,7 +46,11 @@
         </section>
 
         <x-card :padding="false" aria-label="Daftar lowongan">
-            <x-filter-bar :filter="$filter" :count="$lowongans->total()" unit="lowongan" />
+            <x-filter-bar :filter="$filter" :count="$lowongans->total()" unit="lowongan">
+                <x-slot:ekspor>
+                    @include('partials.tombol-ekspor', ['eksporRoute' => 'admin.lowongan.export'])
+                </x-slot:ekspor>
+            </x-filter-bar>
 
             <x-table caption="Daftar lowongan" id="tabelLowongan" sticky striped scroll>
                 <x-slot:head>

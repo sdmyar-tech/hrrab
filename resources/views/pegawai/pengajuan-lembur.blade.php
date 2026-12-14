@@ -13,9 +13,6 @@
 <main class="dashboard-content">
     <div class="container-fluid">
         <x-page-header title="Pengajuan Lembur" eyebrow="Pengajuan Saya" subtitle="Catat lembur sesuai surat tugas, lalu pantau persetujuannya.">
-            <x-slot:actions>
-                @include('partials.tombol-ekspor', ['eksporRoute' => 'pegawai.pengajuan-lembur.export'])
-            </x-slot:actions>
         </x-page-header>
 
         {{-- ============ Ringkasan ============ --}}
@@ -98,7 +95,11 @@
         <section class="hr-section">
             <x-card title="Riwayat Pengajuan Lembur" icon="bi-clock-history" :padding="false">
                 @if ($pengajuanSemua->isNotEmpty())
-                    <x-filter-bar :filter="$filter" :count="$pengajuanLemburs->total()" unit="pengajuan" />
+                    <x-filter-bar :filter="$filter" :count="$pengajuanLemburs->total()" unit="pengajuan">
+                        <x-slot:ekspor>
+                            @include('partials.tombol-ekspor', ['eksporRoute' => 'pegawai.pengajuan-lembur.export'])
+                        </x-slot:ekspor>
+                    </x-filter-bar>
                 @endif
                 <x-table caption="Riwayat pengajuan lembur" striped scroll>
                     <x-slot:head>

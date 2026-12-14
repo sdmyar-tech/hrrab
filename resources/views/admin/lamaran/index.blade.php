@@ -21,8 +21,6 @@
     <div class="container-fluid">
         <x-page-header title="Lamaran Masuk" eyebrow="Rekrutmen" subtitle="Verifikasi, interview, kontrak, hingga keputusan akhir.">
             <x-slot:actions>
-                @include('partials.tombol-ekspor', ['eksporRoute' => 'admin.lamaran.export'])
-                @include('partials.tombol-ekspor', ['eksporRoute' => 'admin.lamaran.export-jadwal', 'eksporTeks' => 'Ekspor Jadwal'])
                 @if ($canReview)
                     <x-button :href="route('admin.lamaran.internal.create')" icon="bi-person-plus">Tambah Kandidat Internal</x-button>
                 @endif
@@ -40,7 +38,12 @@
         </section>
 
         <x-card :padding="false" aria-label="Daftar lamaran">
-            <x-filter-bar :filter="$filter" :count="$lamarans->total()" unit="lamaran" />
+            <x-filter-bar :filter="$filter" :count="$lamarans->total()" unit="lamaran">
+                <x-slot:ekspor>
+                    @include('partials.tombol-ekspor', ['eksporRoute' => 'admin.lamaran.export'])
+                    @include('partials.tombol-ekspor', ['eksporRoute' => 'admin.lamaran.export-jadwal', 'eksporTeks' => 'Ekspor Jadwal'])
+                </x-slot:ekspor>
+            </x-filter-bar>
 
             @if ($canReview)
                 {{-- Jadwal interview banyak pelamar sekaligus: centang pelamar yang sedang di tahap Interview, lalu "Jadwalkan Interview". --}}

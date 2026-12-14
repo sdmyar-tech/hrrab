@@ -28,7 +28,6 @@
         <x-page-header title="Master Role" eyebrow="Sistem"
             subtitle="Atur nama & hak akses tiap role. Role kustom mengikuti jenis dasarnya untuk panel & alur persetujuan, tetapi hak aksesnya sendiri.">
             <x-slot:actions>
-                @include('partials.tombol-ekspor', ['eksporRoute' => 'admin.role.export'])
                 <x-button :href="route('admin.role.create')" icon="bi-plus-lg">Tambah Role</x-button>
             </x-slot:actions>
         </x-page-header>
@@ -57,6 +56,9 @@
                 <x-slot:summary>
                     <p class="hr-filter-bar-jumlah" aria-live="polite">Menampilkan <strong data-jumlah-role>{{ $roles->count() + $dihapus->count() }}</strong> role · {{ $totalHak }} hak akses tersedia</p>
                 </x-slot:summary>
+                <x-slot:ekspor>
+                    @include('partials.tombol-ekspor', ['eksporRoute' => 'admin.role.export'])
+                </x-slot:ekspor>
             </x-filter-bar>
 
             {{-- Tampilan daftar --}}

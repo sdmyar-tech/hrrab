@@ -12,7 +12,6 @@
     <div class="container-fluid">
         <x-page-header title="Pengajuan Formasi" eyebrow="Rekrutmen" subtitle="Permintaan kekurangan pegawai dari Kepala/Koordinator Bagian.">
             <x-slot:actions>
-                @include('partials.tombol-ekspor', ['eksporRoute' => 'admin.pengajuan-formasi.export'])
                 @if ($canSubmit)
                     <x-button :href="route('admin.pengajuan-formasi.create')" icon="bi-plus-lg">Buat Pengajuan</x-button>
                 @endif
@@ -20,7 +19,11 @@
         </x-page-header>
 
         <x-card :padding="false" aria-label="Daftar pengajuan formasi">
-            <x-filter-bar :filter="$filter" :count="$pengajuanFormasis->total()" unit="pengajuan" />
+            <x-filter-bar :filter="$filter" :count="$pengajuanFormasis->total()" unit="pengajuan">
+                <x-slot:ekspor>
+                    @include('partials.tombol-ekspor', ['eksporRoute' => 'admin.pengajuan-formasi.export'])
+                </x-slot:ekspor>
+            </x-filter-bar>
 
             <x-table caption="Daftar pengajuan formasi" sticky striped scroll>
                 <x-slot:head>

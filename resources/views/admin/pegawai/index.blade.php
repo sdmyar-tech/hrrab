@@ -18,7 +18,6 @@
     <div class="container-fluid">
         <x-page-header title="Data Pegawai" eyebrow="Kepegawaian" subtitle="Kelola data pegawai, informasi kepegawaian, dan dokumennya.">
             <x-slot:actions>
-                @include('partials.tombol-ekspor', ['eksporRoute' => 'admin.pegawai.export'])
                 @can('pegawai.create')
                     <x-button :href="route('admin.pegawai.create')" icon="bi-person-plus">Tambah Pegawai</x-button>
                 @endcan
@@ -45,6 +44,9 @@
                         @endforeach
                     </x-slot:chips>
                 @endif
+                <x-slot:ekspor>
+                    @include('partials.tombol-ekspor', ['eksporRoute' => 'admin.pegawai.export'])
+                </x-slot:ekspor>
             </x-filter-bar>
 
             <x-table caption="Daftar pegawai" id="pegawaiTable" sticky striped scroll>

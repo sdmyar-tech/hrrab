@@ -10,7 +10,6 @@
         <x-page-header title="Master Lokasi Kerja" eyebrow="Sistem"
             subtitle="Tempat atau area kerja pegawai. Daftar ini menjadi pilihan lokasi kerja di data pegawai, lowongan, dan kandidat langsung.">
             <x-slot:actions>
-                @include('partials.tombol-ekspor', ['eksporRoute' => 'admin.lokasi-kerja.export'])
                 <x-button icon="bi-plus-lg" data-bs-toggle="modal" data-bs-target="#modalTambahLokasi">Tambah Lokasi</x-button>
             </x-slot:actions>
         </x-page-header>
@@ -21,7 +20,11 @@
 
         <x-card :padding="false" aria-label="Daftar lokasi kerja">
             <x-filter-bar target="#lk-daftar" search="Cari lokasi, contoh: Kampus" search-label="Cari lokasi kerja menurut nama atau alamat"
-                :count="$lokasi->count()" unit="lokasi" />
+                :count="$lokasi->count()" unit="lokasi">
+                <x-slot:ekspor>
+                    @include('partials.tombol-ekspor', ['eksporRoute' => 'admin.lokasi-kerja.export'])
+                </x-slot:ekspor>
+            </x-filter-bar>
 
             <x-table caption="Daftar lokasi kerja" id="lk-daftar" sticky striped scroll>
                 <x-slot:head>

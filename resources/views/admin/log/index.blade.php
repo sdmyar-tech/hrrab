@@ -21,9 +21,6 @@
     <div class="container-fluid">
         <x-page-header title="Log Aktivitas" eyebrow="Sistem"
             subtitle="Jejak tindakan semua pengguna selain superadmin: masuk, tambah, ubah, hapus, persetujuan, dan ekspor data.">
-            <x-slot:actions>
-                @include('partials.tombol-ekspor', ['eksporRoute' => 'admin.log.export'])
-            </x-slot:actions>
         </x-page-header>
 
         <section class="row g-3 mb-4" aria-label="Ringkasan aktivitas hari ini">
@@ -35,7 +32,11 @@
         </section>
 
         <x-card :padding="false" aria-label="Daftar log aktivitas">
-            <x-filter-bar :filter="$filter" :count="$logs->total()" unit="aktivitas" />
+            <x-filter-bar :filter="$filter" :count="$logs->total()" unit="aktivitas">
+                <x-slot:ekspor>
+                    @include('partials.tombol-ekspor', ['eksporRoute' => 'admin.log.export'])
+                </x-slot:ekspor>
+            </x-filter-bar>
 
             <x-table caption="Daftar log aktivitas" id="log-tabel" class="log-tabel-wadah" sticky scroll>
                 <x-slot:head>

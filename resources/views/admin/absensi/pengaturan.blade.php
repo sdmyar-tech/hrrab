@@ -24,7 +24,6 @@
     <div class="container-fluid">
         <x-page-header title="Pengaturan Absensi" eyebrow="Absensi" subtitle="Tentukan siapa yang diabsen, hubungkan ID di mesin, dan atur jam kerja tiap pegawai.">
             <x-slot:actions>
-                @include('partials.tombol-ekspor', ['eksporRoute' => 'admin.absensi.pengaturan.export'])
                 <x-button variant="secondary" icon="bi-clipboard-plus" data-bs-toggle="modal" data-bs-target="#modalDaftar"
                     title="Centang banyak pegawai sekaligus dari daftar NIP/nama (Excel)">Tempel Daftar</x-button>
             </x-slot:actions>
@@ -66,6 +65,9 @@
                             <span class="hr-filter-bar-jumlah d-none d-md-inline">atau centang beberapa pegawai untuk mengubah sekaligus</span>
                         </x-slot:summary>
                     @endif
+                    <x-slot:ekspor>
+                        @include('partials.tombol-ekspor', ['eksporRoute' => 'admin.absensi.pengaturan.export'])
+                    </x-slot:ekspor>
                 </x-filter-bar>
 
                 <x-table caption="Pegawai dan jam kerja" sticky striped scroll>

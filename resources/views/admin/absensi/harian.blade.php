@@ -25,7 +25,6 @@
     <div class="container-fluid">
         <x-page-header title="Absensi Harian" eyebrow="Absensi" subtitle="Siapa yang hadir, telat, izin, atau tidak masuk pada tanggal yang dipilih.">
             <x-slot:actions>
-                @include('partials.tombol-ekspor', ['eksporRoute' => 'admin.absensi.harian.export', 'eksporParam' => ['tanggal' => $tglStr]])
                 @if ($bisaKelola)
                     <x-button variant="secondary" :href="route('admin.absensi.izin', ['tanggal' => $tglStr])" :icon="$ik['izin']">Beri Izin Telat</x-button>
                     <x-button :href="route('admin.absensi.import')" :icon="$ik['import']">Import Data Mesin</x-button>
@@ -109,6 +108,9 @@
                         <x-chip :href="$urlStatus($k)" :active="$statusAktif === $k" :count="$hitung[$k] ?? 0">{{ $label }}</x-chip>
                     @endforeach
                 </x-slot:chips>
+                <x-slot:ekspor>
+                    @include('partials.tombol-ekspor', ['eksporRoute' => 'admin.absensi.harian.export', 'eksporParam' => ['tanggal' => $tglStr]])
+                </x-slot:ekspor>
             </x-filter-bar>
 
             <x-table caption="Absensi harian {{ $tanggal->translatedFormat('d F Y') }}" sticky striped scroll>

@@ -13,7 +13,6 @@
         <x-page-header title="Mutasi & Rangkap Tugas" eyebrow="Kepegawaian"
             subtitle="Riwayat perpindahan bagian dan rangkap tugas pegawai. Mutasi atau rangkap baru dibuat dari halaman ini.">
             <x-slot:actions>
-                @include('partials.tombol-ekspor', ['eksporRoute' => 'admin.penugasan.export'])
                 <x-button :href="route('admin.penugasan.tambah')" icon="bi-plus-lg">Tambah Mutasi / Rangkap</x-button>
             </x-slot:actions>
         </x-page-header>
@@ -37,7 +36,11 @@
         </section>
 
         <x-card :padding="false" aria-label="Daftar mutasi dan rangkap tugas">
-            <x-filter-bar :filter="$filter" :count="$penugasans->total()" unit="data" />
+            <x-filter-bar :filter="$filter" :count="$penugasans->total()" unit="data">
+                <x-slot:ekspor>
+                    @include('partials.tombol-ekspor', ['eksporRoute' => 'admin.penugasan.export'])
+                </x-slot:ekspor>
+            </x-filter-bar>
 
             <x-table caption="Daftar mutasi dan rangkap tugas" sticky striped scroll>
                 <x-slot:head>

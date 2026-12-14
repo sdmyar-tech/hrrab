@@ -27,9 +27,6 @@
 <main class="dashboard-content">
     <div class="container-fluid">
         <x-page-header title="Rekap Absensi" eyebrow="Absensi" subtitle="Ringkasan kehadiran per pegawai pada periode yang dipilih.">
-            <x-slot:actions>
-                @include('partials.tombol-ekspor', ['eksporRoute' => 'admin.absensi.rekap.export', 'eksporParam' => request()->only(['unit', 'q', 'urut']) + $rentangParam])
-            </x-slot:actions>
         </x-page-header>
 
         @include('admin.absensi._nav')
@@ -77,6 +74,9 @@
                 <x-slot:summary>
                     <p class="hr-filter-bar-jumlah"><i class="bi {{ $ik['lembur'] }} me-1" aria-hidden="true"></i>Lembur terverifikasi <strong>{{ $durasi($total->sum('lembur_menit')) }}</strong></p>
                 </x-slot:summary>
+                <x-slot:ekspor>
+                    @include('partials.tombol-ekspor', ['eksporRoute' => 'admin.absensi.rekap.export', 'eksporParam' => request()->only(['unit', 'q', 'urut']) + $rentangParam])
+                </x-slot:ekspor>
             </x-filter-bar>
 
             <x-table caption="Rekap absensi per pegawai" class="abs-rekap" sticky striped scroll>
