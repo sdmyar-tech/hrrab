@@ -11,6 +11,7 @@
     <div class="container-fluid">
         <x-page-header title="Pengajuan Lembur" eyebrow="Data Pengajuan" subtitle="Tinjau, setujui, atau tolak pengajuan lembur pegawai.">
             <x-slot:actions>
+                @include('partials.tombol-ekspor-rekap', ['eksporRoute' => 'admin.pengajuan-lembur.export-rekap'])
                 @include('partials.tombol-ekspor', ['eksporRoute' => 'admin.pengajuan-lembur.export'])
             </x-slot:actions>
         </x-page-header>

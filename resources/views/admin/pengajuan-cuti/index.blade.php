@@ -11,6 +11,7 @@
     <div class="container-fluid">
         <x-page-header title="Pengajuan Cuti" eyebrow="Data Pengajuan" subtitle="Tinjau, setujui, atau tolak pengajuan cuti pegawai.">
             <x-slot:actions>
+                @include('partials.tombol-ekspor-rekap', ['eksporRoute' => 'admin.pengajuan-cuti.export-rekap'])
                 @include('partials.tombol-ekspor', ['eksporRoute' => 'admin.pengajuan-cuti.export'])
             </x-slot:actions>
         </x-page-header>

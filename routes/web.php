@@ -299,6 +299,7 @@ Route::middleware(['auth', 'nocache'])->group(function () {
         Route::prefix('pengajuan-lembur')->name('pengajuan-lembur.')->middleware('can:pengajuan.report')->group(function () {
             Route::get('/', [AdminPengajuanLemburController::class, 'index'])->name('index');
             Route::get('/export', [AdminPengajuanLemburController::class, 'export'])->name('export');
+            Route::get('/export-rekap', [AdminPengajuanLemburController::class, 'exportRekap'])->name('export-rekap');
             Route::get('/{pengajuanLembur}', [AdminPengajuanLemburController::class, 'show'])->name('show');
             Route::post('/{pengajuanLembur}/approve', [AdminPengajuanLemburController::class, 'approve'])->name('approve')->middleware('can:pengajuan.approve');
             Route::post('/{pengajuanLembur}/reject', [AdminPengajuanLemburController::class, 'reject'])->name('reject')->middleware('can:pengajuan.approve');
@@ -312,6 +313,7 @@ Route::middleware(['auth', 'nocache'])->group(function () {
         Route::prefix('izin-keluar')->name('izin-keluar.')->middleware('can:pengajuan.report')->group(function () {
             Route::get('/', [AdminIzinKeluarController::class, 'index'])->name('index');
             Route::get('/export', [AdminIzinKeluarController::class, 'export'])->name('export');
+            Route::get('/export-rekap', [AdminIzinKeluarController::class, 'exportRekap'])->name('export-rekap');
             Route::get('/{izinKeluar}', [AdminIzinKeluarController::class, 'show'])->name('show');
             Route::post('/{izinKeluar}/approve', [AdminIzinKeluarController::class, 'approve'])->name('approve')->middleware('can:pengajuan.approve');
             Route::post('/{izinKeluar}/reject', [AdminIzinKeluarController::class, 'reject'])->name('reject')->middleware('can:pengajuan.approve');
@@ -324,6 +326,7 @@ Route::middleware(['auth', 'nocache'])->group(function () {
         Route::prefix('pengajuan-cuti')->name('pengajuan-cuti.')->middleware('can:pengajuan.report')->group(function () {
             Route::get('/', [AdminPengajuanCutiController::class, 'index'])->name('index');
             Route::get('/export', [AdminPengajuanCutiController::class, 'export'])->name('export');
+            Route::get('/export-rekap', [AdminPengajuanCutiController::class, 'exportRekap'])->name('export-rekap');
             Route::get('/{pengajuanCuti}', [AdminPengajuanCutiController::class, 'show'])->name('show');
             Route::post('/{pengajuanCuti}/approve', [AdminPengajuanCutiController::class, 'approve'])->name('approve')->middleware('can:pengajuan.approve');
             Route::post('/{pengajuanCuti}/reject', [AdminPengajuanCutiController::class, 'reject'])->name('reject')->middleware('can:pengajuan.approve');

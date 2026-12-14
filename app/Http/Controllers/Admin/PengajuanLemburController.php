@@ -10,6 +10,7 @@ use App\Support\FilterDaftar;
 use App\Support\HitungStatus;
 use App\Support\Notifikasi;
 use App\Support\PengajuanWorkflow;
+use App\Support\RekapPengajuanPegawai;
 use App\Support\Urutan;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
@@ -84,6 +85,12 @@ class PengajuanLemburController extends Controller
         ]);
 
         return ExcelExporter::download($filename, $headers, $rows, 'Pengajuan Lembur');
+    }
+
+    /** Rekap per pegawai (jumlah pengajuan & jam lembur disetujui) untuk satu tahun; pegawai mengikuti hak lihat & filter aktif. */
+    public function exportRekap(Request $request): BinaryFileResponse
+    {
+        return RekapPengajuanPegawai::lembur($this->filteredQuery(FilterDaftar::semuaStatus($request)), RekapPengajuanPegawai::tahun($request));
     }
 
     /** @return list<int> pengajuan di daftar ini yang menunggu persetujuan pengguna */

@@ -11,6 +11,7 @@ use App\Support\HitungStatus;
 use App\Support\Kalender;
 use App\Support\Notifikasi;
 use App\Support\PengajuanWorkflow;
+use App\Support\RekapPengajuanPegawai;
 use App\Support\Urutan;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
@@ -77,6 +78,12 @@ class IzinKeluarController extends Controller
             'Nama Pegawai', 'NIP', 'Bagian', 'Jenis Izin', 'Tanggal Mulai', 'Tanggal Selesai', 'Lama (hari kerja)', 'Jam Keluar', 'Jam Kembali / Tiba', 'Keperluan', 'Alasan',
             'Status', 'Tahap Saat Ini', 'Kode Tiket', 'Catatan', 'Tanggal Pengajuan',
         ], $rows, 'Izin');
+    }
+
+    /** Rekap per pegawai (izin keluar/telat/tidak masuk) untuk satu tahun; pegawai mengikuti hak lihat & filter aktif. */
+    public function exportRekap(Request $request): BinaryFileResponse
+    {
+        return RekapPengajuanPegawai::izin($this->filteredQuery(FilterDaftar::semuaStatus($request)), RekapPengajuanPegawai::tahun($request));
     }
 
     /** @return list<int> pengajuan di daftar ini yang menunggu persetujuan pengguna */

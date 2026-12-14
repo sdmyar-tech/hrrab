@@ -13,6 +13,7 @@ use App\Support\FilterDaftar;
 use App\Support\HitungStatus;
 use App\Support\Notifikasi;
 use App\Support\PengajuanWorkflow;
+use App\Support\RekapPengajuanPegawai;
 use App\Support\Urutan;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -88,6 +89,12 @@ class PengajuanCutiController extends Controller
         ]);
 
         return ExcelExporter::download($filename, $headers, $rows, 'Pengajuan Cuti');
+    }
+
+    /** Rekap per pegawai (sisa cuti, terpakai, jumlah pengajuan) untuk satu tahun; pegawai mengikuti hak lihat & filter aktif. */
+    public function exportRekap(Request $request): BinaryFileResponse
+    {
+        return RekapPengajuanPegawai::cuti($this->filteredQuery(FilterDaftar::semuaStatus($request)), RekapPengajuanPegawai::tahun($request));
     }
 
     /** @return list<int> pengajuan di daftar ini yang menunggu persetujuan pengguna */
