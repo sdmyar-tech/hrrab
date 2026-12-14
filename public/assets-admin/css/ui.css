@@ -1240,6 +1240,9 @@ html[data-theme="dark"] .hr-card-actions a:not(.btn) { color: #f08a8c; }
 .hr-table > :not(caption) > * > *:last-child { padding-right: var(--hr-space-5); }
 .hr-table-compact > tbody > tr > td { padding-top: var(--hr-space-2) !important; padding-bottom: var(--hr-space-2) !important; }
 .hr-table thead.sticky-top th { position: sticky; top: 0; z-index: 1; }
+/* Header lengket memakai .sticky-top Bootstrap (z-index 1020) yang menutupi dropdown (1000) di atas tabel, mis. menu Ekspor Rekap.
+   Cukup di atas isi tabel; menu, topbar, dan modal tetap di atasnya. */
+.hr-table thead.sticky-top { z-index: 2; }
 
 /* ---------- Paginasi (x-pagination) ---------- */
 .hr-pagination { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--hr-space-3); }
