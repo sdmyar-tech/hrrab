@@ -145,7 +145,7 @@ class Notifikasi
     public static function evaluasiKontrakBaru(EvaluasiKontrak $e, ?iterable $penerima = null): void
     {
         $e->loadMissing('dataPegawai.kepegawaian');
-        self::kirim($penerima ?? EvaluasiKontrakAlur::penilai($e->dataPegawai, $e->unit_kerja), 'Evaluasi kontrak: beri penilaian',
+        self::kirim($penerima ?? EvaluasiKontrakAlur::penerimaNilai($e->dataPegawai, $e->unit_kerja), 'Evaluasi kontrak: beri penilaian',
             ($e->dataPegawai?->nama_lengkap ?? '-') . " ({$e->unit_kerja}) — kontrak habis " . $e->tanggal_habis_kontrak->translatedFormat('d M Y') . '.',
             route('admin.evaluasi-kontrak.show', $e), Pemberitahuan::JENIS_TUGAS, 'bi-clipboard-check', 'Sistem',
             TugasNotifikasi::penanda(TugasNotifikasi::EVALUASI_KONTRAK, $e->id));

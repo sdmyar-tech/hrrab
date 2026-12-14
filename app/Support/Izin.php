@@ -41,6 +41,10 @@ class Izin
     // Evaluasi kontrak & surat peringatan
     public const EVALUASI_VIEW_ALL = 'evaluasi_kontrak.view_all';
 
+    public const EVALUASI_BAGIAN = 'evaluasi_kontrak.bagian';
+
+    public const SP_BAGIAN = 'sp.bagian';
+
     public const SP_VIEW_ALL = 'sp.view_all';
 
     public const SP_MANAGE_ALL = 'sp.manage_all';
@@ -114,6 +118,8 @@ class Izin
         ]],
         'Kinerja' => ['bi-clipboard-check', [
             self::EVALUASI_VIEW_ALL => ['Lihat semua evaluasi kontrak', 'Melihat evaluasi kontrak seluruh pegawai (penilai tetap melihat yang dinilainya).'],
+            self::EVALUASI_BAGIAN => ['Evaluasi kontrak bagian yang dijabat', 'Melihat & menilai evaluasi kontrak semua staf di bagian tempat akun ini punya jabatan/penugasan aktif (mis. AIS (SMP)). Keputusan akhir tetap Kepala SDM; pimpinan bagian lain tidak ikut.'],
+            self::SP_BAGIAN => ['Surat peringatan bagian yang dijabat', 'Melihat & memberi SP kepada semua staf di bagian tempat akun ini punya jabatan/penugasan aktif.'],
             self::SP_VIEW_ALL => ['Lihat semua surat peringatan', 'Melihat SP seluruh pegawai.'],
             self::SP_MANAGE_ALL => ['Kelola semua surat peringatan', 'Memberi SP ke pegawai mana pun & menghapus SP pemberi lain.'],
         ]],

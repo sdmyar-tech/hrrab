@@ -122,9 +122,66 @@ class EvaluasiKontrakAlur
         return $orang->contains(fn (User $a) => PengajuanWorkflow::orangSama($user, $a->id));
     }
 
+    /**
+     * Penilai alur ATAU pemegang hak evaluasi_kontrak.bagian untuk staf di bagian yang dijabatnya.
+     * (Pemutus tetap hanya dari alur: keputusan akhir bukan wewenang hak bagian.)
+     */
     public static function adalahPenilai(User $user, EvaluasiKontrak $e): bool
     {
-        return $e->dataPegawai && self::termasuk($user, self::penilai($e->dataPegawai, $e->unit_kerja));
+        return $e->dataPegawai && (self::termasuk($user, self::penilai($e->dataPegawai, $e->unit_kerja))
+            || self::bagianBoleh($user, $e->dataPegawai, $e->unit_kerja));
+    }
+
+    /**
+     * Hak "Evaluasi kontrak bagian yang dijabat": $user boleh menilai $pegawai bila $unit termasuk bagian yang dijabatnya
+     * (penugasan aktif), pegawai itu bukan dirinya sendiri, dan pegawai itu staf biasa (bukan pimpinan bagian).
+     */
+    public static function bagianBoleh(User $user, DataPegawai $pegawai, ?string $unit): bool
+    {
+        $unit ??= $pegawai->kepegawaian?->unit_kerja;
+
+        return $unit !== null
+            && $user->can(Izin::EVALUASI_BAGIAN)
+            && in_array($unit, $user->unitsAktif(), true)
+            && ! ($user->data_pegawai_id && $user->data_pegawai_id === $pegawai->id)
+            && self::stafBiasa($pegawai);
+    }
+
+    /** Bukan GM / Kepala SDM / Kepala Bagian dan tidak memimpin bagian mana pun (penilainya bukan rekan satu bagian). */
+    public static function stafBiasa(DataPegawai $pegawai): bool
+    {
+        return ! User::where('data_pegawai_id', $pegawai->id)
+            ->whereIn('role', [User::ROLE_GM, User::ROLE_KEPALA_SDM, User::ROLE_KEPALA_BAGIAN])->exists()
+            && ! self::memimpinUnit($pegawai);
+    }
+
+    /**
+     * Pemegang hak evaluasi_kontrak.bagian di bagian $unit (selain pegawainya sendiri): ikut menerima tugas menilai.
+     * Kosong bila pegawai itu pimpinan bagian (penilainya GM / alur khusus).
+     *
+     * @return Collection<int, User>
+     */
+    public static function penilaiBagian(DataPegawai $pegawai, ?string $unit = null): Collection
+    {
+        $unit ??= $pegawai->kepegawaian?->unit_kerja;
+        if (! $unit || ! self::stafBiasa($pegawai)) {
+            return collect();
+        }
+        $rekan = Penugasan::aktif()->where('unit_kerja', $unit)->pluck('data_pegawai_id')
+            ->merge(Kepegawaian::where('unit_kerja', $unit)->pluck('data_pegawai_id'))->unique();
+
+        return User::whereIn('data_pegawai_id', $rekan)->where('data_pegawai_id', '!=', $pegawai->id)->get()
+            ->filter(fn (User $u) => self::bagianBoleh($u, $pegawai, $unit))->values();
+    }
+
+    /**
+     * Semua yang menerima tugas menilai: penilai alur + pemegang hak bagian (dasar notifikasi & pengingat).
+     *
+     * @return Collection<int, User>
+     */
+    public static function penerimaNilai(DataPegawai $pegawai, ?string $unit = null): Collection
+    {
+        return self::penilai($pegawai, $unit)->merge(self::penilaiBagian($pegawai, $unit))->unique('id')->values();
     }
 
     public static function adalahPemutus(User $user, EvaluasiKontrak $e): bool
@@ -181,7 +238,7 @@ class EvaluasiKontrakAlur
     public static function bolehMembuka(User $user): bool
     {
         return self::lihatSemua($user) || $user->can(Izin::PENGAJUAN_APPROVE) || ! empty($user->unitsDipimpin())
-            || AlurPegawai::where('atasan_user_id', $user->id)->exists();
+            || $user->can(Izin::EVALUASI_BAGIAN) || AlurPegawai::where('atasan_user_id', $user->id)->exists();
     }
 
     /** Masih ada tugas untuk $user: menilai (menunggu penilaian) atau memutuskan (menunggu keputusan). */
@@ -254,7 +311,7 @@ class EvaluasiKontrakAlur
                     return;
                 }
                 $menilai = $e->status === EvaluasiKontrak::STATUS_MENUNGGU_ATASAN;
-                $petugas = $menilai ? self::penilai($e->dataPegawai, $e->unit_kerja) : self::pemutus($e->dataPegawai, $e->unit_kerja);
+                $petugas = $menilai ? self::penerimaNilai($e->dataPegawai, $e->unit_kerja) : self::pemutus($e->dataPegawai, $e->unit_kerja);
                 $belum = $petugas->reject(fn (User $u) => $u->notifications()->where('data->tugas->tipe', TugasNotifikasi::EVALUASI_KONTRAK)
                     ->where('data->tugas->id', $e->id)->exists())->values();
                 if ($belum->isEmpty()) {

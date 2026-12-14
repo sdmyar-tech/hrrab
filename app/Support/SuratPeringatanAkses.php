@@ -23,7 +23,22 @@ class SuratPeringatanAkses
 
     public static function bolehMembuka(User $user): bool
     {
-        return self::lihatSemua($user) || ! empty($user->unitsDipimpin()) || AlurPegawai::where('atasan_user_id', $user->id)->exists();
+        return self::lihatSemua($user) || $user->can(Izin::SP_BAGIAN) || ! empty($user->unitsDipimpin())
+            || AlurPegawai::where('atasan_user_id', $user->id)->exists();
+    }
+
+    /**
+     * Hak "Surat peringatan bagian yang dijabat": staf biasa di bagian tempat $user punya penugasan aktif
+     * (bukan dirinya sendiri, bukan pimpinan bagian).
+     */
+    private static function bagianBoleh(User $user, DataPegawai $pegawai): bool
+    {
+        $unit = $pegawai->kepegawaian?->unit_kerja;
+
+        return $unit !== null
+            && $user->can(Izin::SP_BAGIAN)
+            && in_array($unit, $user->unitsAktif(), true)
+            && EvaluasiKontrakAlur::stafBiasa($pegawai);
     }
 
     public static function bisaBeri(User $user, DataPegawai $pegawai): bool
@@ -33,6 +48,7 @@ class SuratPeringatanAkses
         }
 
         return $user->can(Izin::SP_MANAGE_ALL)
+            || self::bagianBoleh($user, $pegawai)
             || EvaluasiKontrakAlur::penilai($pegawai)->contains(fn (User $a) => PengajuanWorkflow::orangSama($user, $a->id));
     }
 
@@ -56,6 +72,7 @@ class SuratPeringatanAkses
 
         // Kandidat: pegawai di unit yang dipimpin / dipegang sebagai GM, plus bawahan di alur khusus; lalu dicek ulang.
         $unit = collect($user->unitsDipimpin())
+            ->merge($user->can(Izin::SP_BAGIAN) ? $user->unitsAktif() : [])
             ->merge($user->isGm() ? collect(config('kepegawaian.unit_kerja'))->filter(fn ($u) => User::gmUtamaUntuk($u)->contains('id', $user->id)) : [])
             ->unique()->values();
         $diUnit = Penugasan::aktif()->whereIn('unit_kerja', $unit)->pluck('data_pegawai_id');
