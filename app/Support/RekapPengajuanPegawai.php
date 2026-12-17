@@ -178,24 +178,39 @@ class RekapPengajuanPegawai
 
     // -------------------------------------------------------------- Lembur
 
-    /** Lembur: Nama (digabung) | Kegiatan | Tanggal & jam | Total Jam. Mengikuti filter halaman (mis. rentang tanggal lembur). */
+    /** Lembur: Nama (digabung) | Kegiatan | Tanggal | Jenis Hari | Dari | Sampai | Total Jam. Mengikuti filter halaman (mis. rentang tanggal lembur). */
     public static function lembur(Builder $pengajuanTerlihat, Request $request): BinaryFileResponse
     {
-        $daftar = (clone $pengajuanTerlihat)->reorder()->with('dataPegawai')
+        $daftar = (clone $pengajuanTerlihat)->reorder()->with('dataPegawai.jadwalKerja')
             ->where('status', PengajuanLembur::STATUS_APPROVED)->orderBy('tanggal')->orderBy('jam_mulai')->orderBy('id')->get();
 
         return self::rekapBergabung(
             'rekap-lembur', 'Rekap Lembur',
-            ['Nama Pegawai', 'Lembur (Kegiatan)', 'Waktu Lembur', 'Total Jam Lembur'],
+            ['Nama Pegawai', 'Lembur (Kegiatan)', 'Tanggal Lembur', 'Jenis Hari Lembur', 'Dari', 'Sampai', 'Total Jam Lembur'],
             $daftar,
             fn (PengajuanLembur $l) => [
                 $l->uraian_tugas,
-                self::tgl($l->tanggal) . ', ' . self::jam($l->jam_mulai) . ' - ' . self::jam($l->jam_selesai),
+                self::tgl($l->tanggal),
+                self::jenisHariLembur($l),
+                self::jam($l->jam_mulai),
+                self::jam($l->jam_selesai),
                 (float) $l->jumlah_jam,
             ],
             'Total Jam Lembur',
             fn (float $n) => self::angka($n),
         );
+    }
+
+    /** "Hari Libur" bila tanggal merah atau bukan hari kerja pegawai (jadwal kerja, bawaan Sen–Jum); selain itu "Hari Kerja". */
+    private static function jenisHariLembur(PengajuanLembur $l): string
+    {
+        if (in_array($l->tanggal->toDateString(), config('hrrab.hari_libur', []), true)) {
+            return 'Hari Libur';
+        }
+
+        $hariKerja = $l->dataPegawai?->jadwalKerja?->hariKerja() ?? array_map('intval', config('hrrab.hari_kerja', [1, 2, 3, 4, 5]));
+
+        return in_array($l->tanggal->dayOfWeekIso, $hariKerja, true) ? 'Hari Kerja' : 'Hari Libur';
     }
 
     // ---------------------------------------------------------------- Izin
@@ -263,10 +278,10 @@ class RekapPengajuanPegawai
 
     /**
      * Susun lembar "nama digabung": tiap kejadian satu baris, lalu baris subtotal pegawai; paling bawah total semua pegawai.
-     * Kolom: A nama (digabung setinggi blok pegawai) | B & C dari $isi | D total ($format).
+     * Kolom: A nama (digabung setinggi blok pegawai) | kolom tengah dari $isi | kolom terakhir total ($format).
      *
      * @param  Collection<int, \Illuminate\Database\Eloquent\Model>  $daftar  kejadian (sudah terurut tanggal), punya relasi dataPegawai
-     * @param  callable(\Illuminate\Database\Eloquent\Model): array{0: string, 1: string, 2: float}  $isi  [kolom B, kolom C, nilai]
+     * @param  callable(\Illuminate\Database\Eloquent\Model): array<int, string|float>  $isi  [kolom B, ...kolom tengah, nilai] (nilai = elemen terakhir)
      * @param  callable(float): string  $format  nilai → teks kolom Total
      */
     private static function rekapBergabung(string $namaFile, string $namaSheet, array $judul, Collection $daftar, callable $isi, string $labelSubtotal, callable $format): BinaryFileResponse
@@ -276,8 +291,9 @@ class RekapPengajuanPegawai
         $gayaBaris = [];
         $gayaSel = [];
         $totalSemua = 0.0;
+        $kosong = array_fill(0, max(count($judul) - 3, 0), ''); // sel kosong antara label subtotal & total
 
-        $perPegawai = $daftar->groupBy('data_pegawai_id')
+        $perPegawai =$daftar->groupBy('data_pegawai_id')
             ->sortBy(fn (Collection $g) => mb_strtolower((string) $g->first()->dataPegawai?->nama_lengkap));
 
         foreach ($perPegawai as $kejadian) {
@@ -285,11 +301,12 @@ class RekapPengajuanPegawai
             $awal = count($baris) + 2; // baris 1 = judul
             $subtotal = 0.0;
             foreach ($kejadian as $k) {
-                [$b, $c, $nilai] = $isi($k);
-                $baris[] = [count($baris) + 2 === $awal ? $nama : '', $b, $c, $format($nilai)];
+                $kolom = $isi($k);
+                $nilai = array_pop($kolom);
+                $baris[] = [count($baris) + 2 === $awal ? $nama : '', ...$kolom, $format($nilai)];
                 $subtotal += $nilai;
             }
-            $baris[] = ['', $labelSubtotal, '', $format($subtotal)];
+            $baris[] = ['', $labelSubtotal, ...$kosong, $format($subtotal)];
             $gayaBaris[count($baris) - 1] = XlsxWriter::GAYA_SUBTOTAL;
             $akhir = count($baris) + 1;
             $gabung[] = "A{$awal}:A{$akhir}";
@@ -297,7 +314,7 @@ class RekapPengajuanPegawai
             $totalSemua += $subtotal;
         }
 
-        $baris[] = [self::SEMUA_PEGAWAI, $labelSubtotal, '', $format($totalSemua)];
+        $baris[] = [self::SEMUA_PEGAWAI, $labelSubtotal, ...$kosong, $format($totalSemua)];
         $gayaBaris[count($baris) - 1] = XlsxWriter::GAYA_TOTAL;
 
         return self::unduh($namaFile, $namaSheet, $judul, $baris, ['merges' => $gabung, 'gayaBaris' => $gayaBaris, 'gayaSel' => $gayaSel]);
